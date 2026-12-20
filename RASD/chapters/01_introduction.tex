@@ -2,27 +2,117 @@
 \section{Introduction}
 
 \subsection{Purpose}
-% TODO: Goals of the project. What RacePulse is, why it exists, and the purpose
-%       of this document (define the requirements/specification of the system).
+The purpose of this Requirements Analysis and Specification Document (RASD) is to provide a complete, rigorous, and unambiguous specification of \textbf{RacePulse}, a distributed platform that acquires Formula~1 racing session data from OpenF1 and delivers customized subsets of live and historical information to human users and external software systems.
+
+This document serves as the primary reference for the following stakeholders:
+\begin{itemize}
+    \item \textbf{Development Team:} to understand functional behaviors, data semantics, subscription filtering rules, and measurable performance targets.
+    \item \textbf{Project Supervisors:} to verify adherence to the Software Engineering~2 (A.Y. 2026--2027) assignment specifications, including expected scale and evolvability requirements.
+    \item \textbf{Testing Team:} to derive unit, integration, system, and acceptance test cases.
+\end{itemize}
+
+\subsubsection{Project Goals}
+The overarching objectives driving the RacePulse specification are identified below and traced to functional requirements and use cases in Section~3.B:
+\begin{itemize}
+    \item \textbf{G1 --- Reliable Data Acquisition:} Continuously collect live and historical Formula~1 session data (telemetry, positions, timing, intervals, pit stops, weather, and race-control events) from OpenF1 without uncontrolled silent data loss.
+    \item \textbf{G2 --- Selective Data Delivery:} Allow both human users (GUI) and external software systems (API) to declare custom subscription filters so they receive only the data subsets of interest.
+    \item \textbf{G3 --- Timely Live Distribution:} Deliver ongoing race information quickly enough to follow live events ($<2$~s for $\geq 95\%$ of normal data and $<1$~s for critical race-control alerts).
+    \item \textbf{G4 --- Long-Term Archiving \& Replay:} Persistently retain all acquired session data for at least five years, supporting fast historical querying ($\leq 3$~s for first results) and synchronized session replay.
+    \item \textbf{G5 --- Dependability \& Scale:} Support at least 10,000 simultaneous human users and 100 external systems at 99.9\% live-session availability while isolating individual consumer failures.
+    \item \textbf{G6 --- Platform Evolvability:} Keep internal models decoupled from OpenF1 and individual clients so RacePulse can grow $10\times$ in consumer load and incorporate new data sources, analyses, circuit devices, or non-F1 racing competitions without fundamental redesign.
+\end{itemize}
 
 \subsection{Scope}
-% TODO: Analysis of the world and of the shared phenomena. What the system does
-%       and does not do; boundaries with OpenF1 (external data provider).
+RacePulse collects data generated during Formula~1 racing sessions---covering car telemetry ($\approx 3.7$ samples/s per car), approximate circuit positions, lap and sector times, driver intervals, pit stops, weather conditions, and race-control events---and distributes it through a Graphical User Interface (GUI) and a programmatic Application Programming Interface (API). Consumers selectively subscribe to subsets of data rather than receiving the entire feed. All acquired data is persisted for at least five years to support historical queries and session replays.
+
+As a three-member group project, this specification covers the complete assignment scope (Sections~6.1--6.4 of the assignment): core platform functionality, initial deployment scale, strict latency and availability expectations, and long-term architectural evolution.
+
+\subsubsection{World Phenomena}
+Entities and events existing in the physical world independently of RacePulse:
+\begin{itemize}
+    \item \textbf{Formula~1 Cars \& Drivers:} Physical vehicles competing on the circuit and generating speed, throttle, brake, gear, and RPM dynamics.
+    \item \textbf{Circuit Sensors \& Timing Systems:} Physical infrastructure capturing approximate car locations, sector splits, lap completions, and pit-stop durations.
+    \item \textbf{Weather Conditions:} Meteorological events (air/track temperature, humidity, wind, rainfall) affecting track grip and race strategy.
+    \item \textbf{Race Control Officials:} Authorities issuing safety interventions such as yellow/red flags, virtual safety cars (VSC), and safety car deployments.
+    \item \textbf{Racing Consumers:} Human enthusiasts watching or replaying races and third-party developers operating external analytics applications.
+\end{itemize}
+
+\subsubsection{Shared Phenomena}
+Interactions and signals bridging the physical world (via OpenF1) and the RacePulse machine.
+
+\textbf{Monitored Phenomena (Inputs):}
+\begin{itemize}
+    \item \textbf{OpenF1 Data Streams:} Live and historical feeds representing car telemetry, location coordinates, lap/sector times, driver positions/intervals, pit stops, weather readings, and race-control messages.
+    \item \textbf{Consumer Subscription Requests:} GUI selections or API filter specifications indicating which sessions, cars, drivers, laps, or data categories a consumer wishes to receive.
+    \item \textbf{Historical \& Replay Commands:} User queries for past sessions and playback controls (play, pause, seek, playback speed).
+    \item \textbf{Administrative Commands:} Platform administrator inputs configuring which racing sessions are actively tracked.
+\end{itemize}
+
+\textbf{Controlled Phenomena (Outputs):}
+\begin{itemize}
+    \item \textbf{GUI Live \& Replay Views:} Visual renderings of track maps, car positions, timing towers, telemetry charts, weather widgets, and replay timelines.
+    \item \textbf{API Data Payloads:} Filtered real-time streams and paginated historical query responses delivered to third-party systems.
+    \item \textbf{Priority Race-Control Alerts:} Prominent visual banners (GUI) and high-priority event messages (API) for red flags, safety cars, and session suspensions.
+\end{itemize}
 
 \subsection{Definitions, Acronyms, Abbreviations}
-% TODO: Shared glossary — one agreed definition per key term. Suggested entries:
-%       consumer, session, telemetry, weather, race-control event, subscription,
-%       availability, reliability, evolvability, GUI, API.
-%       Render as a table (Term | Definition).
+
+\subsubsection{Definitions}
+\begin{itemize}
+    \item \textbf{Consumer:} Any human user (via GUI) or external software system (via API) receiving data from RacePulse.
+    \item \textbf{Interval / Gap:} Time separation between a car and either the race leader or the car immediately ahead.
+    \item \textbf{Pit Stop:} An event recording a car entering and exiting the pit lane, including stop duration and lap number.
+    \item \textbf{Race-Control Event:} An official message or status change issued during a session (e.g., Yellow Flag, Red Flag, Safety Car, VSC, DRS enabled/disabled).
+    \item \textbf{Session:} A scheduled Formula~1 track event (e.g., Practice, Qualifying, Sprint, or Race) identified by a unique session key.
+    \item \textbf{Session Replay:} Time-synchronized playback of persisted historical session data simulating race progression.
+    \item \textbf{Subscription Filter:} A consumer-defined rule specifying the subset of data types, drivers, cars, or events to be delivered.
+    \item \textbf{Telemetry Sample:} A high-frequency snapshot ($\approx 3.7$ Hz per car) containing speed, RPM, gear, throttle, and braking values.
+\end{itemize}
+
+\subsubsection{Acronyms and Abbreviations}
+\begin{itemize}
+    \item \textbf{API:} Application Programming Interface
+    \item \textbf{DD:} Design Document
+    \item \textbf{DRS:} Drag Reduction System
+    \item \textbf{F1:} Formula 1
+    \item \textbf{GUI:} Graphical User Interface
+    \item \textbf{HTTP / REST:} Hypertext Transfer Protocol / Representational State Transfer
+    \item \textbf{JSON:} JavaScript Object Notation
+    \item \textbf{RASD:} Requirements Analysis and Specification Document
+    \item \textbf{RPM:} Revolutions Per Minute
+    \item \textbf{SLA:} Service Level Agreement
+    \item \textbf{SSE / WSS:} Server-Sent Events / WebSocket Secure
+    \item \textbf{TLS:} Transport Layer Security
+    \item \textbf{VSC:} Virtual Safety Car
+\end{itemize}
 
 \subsection{Revision history}
-% TODO: Version history table (Version | Date | Author(s) | Changes).
-%       Example first row:
-%       v1.0 | <date> | Luca Bevivino, Liza Bhutani, Jeel Patel | First draft.
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+\textbf{Version} & \textbf{Date} & \textbf{Description} & \textbf{Authors} \\
+\midrule
+1.0 & December 7, 2026 & Initial complete release of the RacePulse RASD. & Bevivino, Bhutani, Patel \\
+\bottomrule
+\end{tabular}
+\end{center}
 
 \subsection{Reference Documents}
-% TODO: The RDD assignment PDF, OpenF1 documentation (openf1.org), the IEEE
-%       standard this structure derives from, etc.
+\begin{itemize}
+    \item Software Engineering~2 --- Requirement Engineering and Design Project Specification (A.Y. 2026--2027), Politecnico di Milano.
+    \item OpenF1 API Official Documentation, \url{https://openf1.org/}.
+    \item IEEE Std 830-1998, \textit{IEEE Recommended Practice for Software Requirements Specifications}.
+    \item Software Engineering~2 Course Slides (WeBeep Portal, Politecnico di Milano).
+\end{itemize}
 
 \subsection{Document Structure}
-% TODO: One paragraph describing the remaining chapters of this document.
+This document follows the IEEE 830-1998-derived structure mandated by the assignment:
+\begin{itemize}
+    \item \textbf{Section 1 (Introduction):} Purpose, goals, scope (world and shared phenomena), definitions, revision history, and reference documents.
+    \item \textbf{Section 2 (Overall Description):} Product perspective (scenarios, domain model, state diagrams), high-level product functions, stakeholder/user characteristics, and assumptions, dependencies, and constraints.
+    \item \textbf{Section 3 (Specific Requirements):} External interface requirements (including GUI previews), data classification, functional requirements (use case diagram, detailed use cases UC1--UC10, sequence/activity diagrams, traceability matrices), performance requirements, design constraints, and software system attributes.
+    \item \textbf{Section 4 (Formal Analysis using Alloy):} Formal verification of core domain invariants, assertion checks, and instance validation.
+    \item \textbf{Section 5 (Effort Spent):} Individual hours contributed by each group member.
+    \item \textbf{Section 6 (Generative AI Disclosure):} Declaration of AI tools used in compliance with the course code of conduct.
+    \item \textbf{Section 7 (References):} Complete bibliography.
+\end{itemize}

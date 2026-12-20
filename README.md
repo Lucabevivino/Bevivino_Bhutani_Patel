@@ -4,7 +4,7 @@ Software Engineering 2 — Politecnico di Milano — A.Y. 2026-2027
 
 **Group members:**
 - Luca Bevivino
-- Liza Bhutani
+- Liza 
 - Jeel Patel
 
 ## Overview

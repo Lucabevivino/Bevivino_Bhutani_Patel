@@ -16,6 +16,29 @@ RacePulse is a distributed platform that collects Formula 1 session data from
 This repository contains the full Software Engineering 2 project, spanning both
 the Requirement Engineering & Design (R&DD) and the Implementation & Testing
 (I&T) assignments.
+## Contributors:
+
+The RacePulse project is collaboratively developed by the following team members:
+
+Luca Bevivino
+
+Project coordination and overall system development.
+Repository management and project integration.
+
+Liza 
+
+RASD: Domain Model and Class Diagram.
+RASD: State Machine Diagrams.
+RASD: Sequence Diagrams and Activity Diagrams.
+RASD: Alloy Formal Model, Validation and Results.
+
+Jeel Patel
+
+RASD: Introduction.
+RASD: Product Perspective — Scenarios.
+RASD: Functional Requirements.
+RASD: Use Cases and Use-Case Diagram.
+Is this good to go to add in readme section. 
 
 ## Repository structure
 

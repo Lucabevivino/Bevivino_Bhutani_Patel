@@ -4,58 +4,421 @@
 \subsection{External Interface Requirements}
 
 \subsubsection{User Interfaces}
-% TODO: The GUI — what it exposes and how human consumers interact (live view,
-%       historical replay, subscription selection).
+RacePulse exposes a responsive, dark-mode web GUI tailored for viewing dense motorsport data alongside live broadcasts without visual fatigue. Key UI characteristics include high-contrast motorsport status colors (Green = Track Clear, Yellow = Hazard/Safety Car, Red = Session Stopped, Purple = Fastest Lap), a persistent priority alert banner for race-control flags, a non-blocking subscription filter sidebar, and a docked bottom timeline for historical replays. Figure~\ref{fig:dashboard} previews the primary Live Race Dashboard; complete GUI mockups (landing page, filter sidebar, and replay player) are detailed in the companion Design Document (DD Section 3).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_dashboard.png}
+    \caption{Preview of the RacePulse Live Race Dashboard with Priority Race-Control Banner.}
+    \label{fig:dashboard}
+\end{figure}
 
 \subsubsection{Hardware Interfaces}
-% TODO: Physical devices, if any (sensors/timing/weather stations are behind
-%       OpenF1 and out of scope; document the boundary).
+RacePulse does not directly interface with physical circuit sensors, Formula~1 cars, or weather stations (DOM-1). End-user clients run on standard commercial desktops, laptops, tablets, and smartphones equipped with a modern web browser and an active Internet connection.
 
 \subsubsection{Software Interfaces}
-% TODO: The API exposed to third-party applications, and the interface toward
-%       OpenF1 (external provider).
+\begin{itemize}
+    \item \textbf{OpenF1 API:} External REST/streaming data provider (\url{https://openf1.org/}) supplying telemetry, location, lap/sector timing, interval, pit-stop, weather, and race-control endpoints in JSON format.
+    \item \textbf{RacePulse Public API:} Exposes HTTPS REST endpoints for paginated historical queries and WSS/SSE streaming endpoints for filtered live subscriptions.
+    \item \textbf{Database Management Systems:} Backend services persist historical data in a Time-Series Database (high-frequency samples) and a Relational Metadata Database (sessions, drivers, API keys).
+\end{itemize}
 
 \subsubsection{Communication Interfaces}
-% TODO: Protocols and data formats: HTTP/REST, JSON, WebSocket/SSE for live push,
-%       time synchronization, ports.
+All external communication between consumers and RacePulse shall use HTTPS and WebSocket Secure (WSS) encrypted with TLS 1.3, exchanging UTF-8 encoded JSON payloads.
 
 \subsection{Functional Requirements}
-% TODO: Use-case diagrams, use cases, and associated sequence/activity diagrams,
-%       plus the mapping from use cases onto requirement IDs.
+
+\subsubsection{Data Requirements \& Classification}
+To ensure schema consistency and support selective subscription filtering (PF-3, PF-6), RacePulse classifies acquired racing data into six categories and defines which channels expose each dataset (Table~\ref{tab:data_class}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{Data Category} & \textbf{Nominal Rate} & \textbf{Core Fields} & \textbf{GUI / API} \\
+\midrule
+Car Telemetry & $\approx 3.7$ Hz/car & Speed (km/h), RPM, gear, throttle (\%), brake, DRS status, timestamp & Selected cars / Full-Filtered \\
+Car Location & $\approx 3.7$ Hz/car & Approximate circuit coordinates $(x, y, z)$, car number, timestamp & Track map / Full-Filtered \\
+Timing \& Intervals & Per sector / lap & Lap duration, sector 1/2/3 splits, race position, gap to leader, interval ahead & Timing tower / Full-Filtered \\
+Pit-Stop Events & Event-driven & Car number, lap number, pit duration, pit-in/out timestamps & Timing badge / Full-Filtered \\
+Weather Readings & Low ($\approx 1$/min) & Air temp, track temp, humidity, wind speed/direction, rainfall flag & Weather widget / Full-Filtered \\
+Race-Control Events & Event-driven (Priority) & Category (Flag, Safety Car, VSC, DRS), scope/sector, message text, severity & Alert banner / Priority stream \\
+\bottomrule
+\end{tabular}
+\caption{RacePulse Data Classification and Dual-Access Availability Matrix.}
+\label{tab:data_class}
+\end{table}
+
+\subsubsection{Use Case Diagram}
+Figure~\ref{fig:use_case} depicts the RacePulse system boundary, primary actors (Racing Enthusiast, External System, Platform Admin), secondary external actor (OpenF1 API), and use-case relationships (\texttt{<<include>>} and \texttt{<<extend>>}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_use_case.png}
+    \caption{Use Case Diagram for the RacePulse Platform.}
+    \label{fig:use_case}
+\end{figure}
+
+\subsubsection{Detailed Use Cases}
+Tables~\ref{tab:uc1} through~\ref{tab:uc10} specify all ten use cases shown in Figure~\ref{fig:use_case}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC1: Ingest Session Data \\
+\textbf{Actors} & OpenF1 API (External), RacePulse System \\
+\textbf{Goal} & Continuously acquire live or historical F1 session data from OpenF1. \\
+\textbf{Preconditions} & A racing session is configured for tracking (UC10); OpenF1 endpoint is reachable. \\
+\textbf{Main Flow} &
+1. System connects to OpenF1 for the target session. \\
+2. System receives telemetry ($\approx 3.7$ Hz/car), location, lap/sector times, intervals, pit stops, weather, and race-control events. \\
+3. System validates and normalizes incoming records into internal provider-independent format. \\
+4. System forwards records to persistent storage (UC2) and the live distribution pipeline. \\
+\textbf{Postconditions} & Validated records are enqueued for durable archiving and live routing. \\
+\textbf{Exceptions} & E1 (Traffic Spike): System buffers incoming records without silently dropping data. E2 (Provider Outage): System logs the outage, retries with exponential backoff, and backfills missed records upon recovery. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC1: Ingest Session Data.}
+\label{tab:uc1}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC2: Persist Historical Data \\
+\textbf{Actors} & RacePulse System (Internal) \\
+\textbf{Goal} & Durably store all ingested session records for at least five years. \\
+\textbf{Preconditions} & Normalized records have been produced by UC1. \\
+\textbf{Main Flow} &
+1. System batches validated records by session and data category. \\
+2. System writes records to persistent storage indexed by session, car/driver, and timestamp. \\
+3. System confirms write durability before advancing the ingestion offset. \\
+\textbf{Postconditions} & Records are durably persisted and available for querying (UC7) and replay (UC8). \\
+\textbf{Exceptions} & E1 (Storage Write Failure): System retains messages in the broker buffer and retries until storage recovers. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC2: Persist Historical Data.}
+\label{tab:uc2}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC3: Manage Subscription Filters \\
+\textbf{Actors} & Racing Enthusiast (GUI), External System (API) \\
+\textbf{Goal} & Specify, update, or clear the exact subset of session data to receive. \\
+\textbf{Preconditions} & Consumer is connected to an active session or preparing an API stream. \\
+\textbf{Main Flow} &
+1. Consumer selects desired data categories (telemetry, positions, laps, intervals, pit stops, weather, race control). \\
+2. Consumer optionally filters by specific car numbers or drivers. \\
+3. System validates filter parameters and activates/updates the subscription without dropping the connection. \\
+\textbf{Postconditions} & Subsequent pushed events match only the updated filter specification. \\
+\textbf{Exceptions} & E1 (Invalid Filter): System rejects malformed filter criteria and returns a descriptive error while keeping the prior filter active. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC3: Manage Subscription Filters.}
+\label{tab:uc3}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC4: View Live Race Dashboard \\
+\textbf{Actors} & Racing Enthusiast \\
+\textbf{Goal} & Follow an ongoing racing session in near real time via the web GUI. \\
+\textbf{Preconditions} & An active session is running; user has a supported browser and Internet access. \\
+\textbf{Main Flow} &
+1. User opens the GUI and selects the live session. \\
+2. System applies default or user-defined subscription filters (UC3). \\
+3. System pushes matching live updates to the dashboard within 2 seconds of OpenF1 reception ($\geq 95\%$ of messages). \\
+\textbf{Alternative Flows} & A1 (Priority Alert -- UC5): When a Red Flag, Safety Car, or VSC event arrives, the system displays a prominent alert banner within 1 second. \\
+\textbf{Postconditions} & User views live, filtered session state in real time. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC4: View Live Race Dashboard.}
+\label{tab:uc4}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC5: Receive Priority Race-Control Alerts \\
+\textbf{Actors} & Racing Enthusiast (GUI), External System (API) \\
+\textbf{Goal} & Receive critical safety interventions (Red Flag, Safety Car, VSC) with expedited delivery ($<1$~s). \\
+\textbf{Preconditions} & Consumer is subscribed to an active live session (UC4 or UC6) with race-control events enabled. \\
+\textbf{Main Flow} &
+1. System detects an incoming high-severity race-control event from UC1. \\
+2. System bypasses standard telemetry queues and routes the event through a dedicated priority channel. \\
+3. GUI renders a docked high-contrast alert banner; API consumers receive a priority-tagged JSON frame within 1 second of reception. \\
+\textbf{Postconditions} & Event is displayed/delivered and recorded in the chronological race-control feed. \\
+\textbf{Exceptions} & E1 (Transient Client Disconnect): On reconnect, the client automatically fetches the latest active track status. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC5: Receive Priority Race-Control Alerts.}
+\label{tab:uc5}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC6: Stream Filtered Data via API \\
+\textbf{Actors} & External System \\
+\textbf{Goal} & Programmatically consume real-time filtered race data over a streaming connection. \\
+\textbf{Preconditions} & External system holds a valid API key (UC9). \\
+\textbf{Main Flow} &
+1. External system authenticates (UC9) and submits subscription filters (UC3). \\
+2. RacePulse opens a WSS/SSE streaming channel and pushes matching JSON payloads as events arrive ($<2$~s for $\geq 95\%$ of samples). \\
+3. Priority race-control events (UC5) are expedited ($<1$~s). \\
+\textbf{Postconditions} & External system receives continuous filtered JSON frames until unsubscribing. \\
+\textbf{Exceptions} & E1 (Slow/Disconnected Client): System isolates the failing client via a bounded buffer and disconnects it cleanly so other consumers are unaffected. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC6: Stream Filtered Data via API.}
+\label{tab:uc6}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC7: Query Historical Data \\
+\textbf{Actors} & Racing Enthusiast (GUI), External System (API) \\
+\textbf{Goal} & Retrieve persisted data for past races, drivers, laps, or weather conditions. \\
+\textbf{Preconditions} & Requested session data exists in the five-year historical archive. \\
+\textbf{Main Flow} &
+1. Consumer submits a query specifying session(s), driver/car, lap range, and data types. \\
+2. For programmatic API calls, the system validates the client's API key (UC9). \\
+3. System retrieves matching records from cache or persistent storage. \\
+4. System returns the first batch of results within 3 seconds (cursor-paginated for large telemetry datasets). \\
+\textbf{Postconditions} & Consumer receives requested historical data page and optional next-page cursor. \\
+\textbf{Exceptions} & E1 (No Data Found): System returns an empty result set with an explanatory message. E2 (Query Window Too Large): System enforces pagination limits to protect server stability. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC7: Query Historical Data.}
+\label{tab:uc7}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC8: Replay Historical Session \\
+\textbf{Actors} & Racing Enthusiast \\
+\textbf{Goal} & Replay a completed racing session in time-synchronized playback. \\
+\textbf{Preconditions} & Session is archived in RacePulse (within the 5-year retention window). \\
+\textbf{Main Flow} &
+1. User selects a past session from the archive and starts replay mode. \\
+2. User selects desired data layers (positions, lap times, gaps, major events, weather). \\
+3. System streams archived records synchronized to a virtual replay clock (initial load $\leq 3$~s). \\
+4. User controls playback: Play, Pause, Seek (by lap or timestamp), and speed ($0.5\times$, $1\times$, $2\times$, $4\times$). \\
+\textbf{Postconditions} & Replay session advances, pauses, or jumps accurately according to user controls. \\
+\textbf{Exceptions} & E1 (Seek Outside Buffer): System briefly pauses playback, pre-fetches the target time chunk, and resumes smoothly. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC8: Replay Historical Session.}
+\label{tab:uc8}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC9: Authenticate API Client \\
+\textbf{Actors} & External System, RacePulse Auth Component \\
+\textbf{Goal} & Verify the identity and access quota of a third-party software system. \\
+\textbf{Preconditions} & External system has registered for an API key. \\
+\textbf{Main Flow} &
+1. External system attaches its API key/token in the request header over TLS 1.3. \\
+2. System validates the key signature, expiration, and active rate-limit quota. \\
+3. System grants access and attaches client claims to the session/request. \\
+\textbf{Postconditions} & Authorized request proceeds to live streaming (UC6) or historical querying (UC7). \\
+\textbf{Exceptions} & E1 (Invalid/Revoked Key): System rejects the request with HTTP 401 Unauthorized. E2 (Quota Exceeded): System responds with HTTP 429 Too Many Requests and a retry interval. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC9: Authenticate API Client.}
+\label{tab:uc9}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{3.2cm}p{11cm}}
+\toprule
+\textbf{ID \& Name} & UC10: Configure Tracked Sessions \\
+\textbf{Actors} & Platform Administrator \\
+\textbf{Goal} & Register, update, or schedule racing sessions to be ingested from OpenF1. \\
+\textbf{Preconditions} & Administrator is authenticated with administrative privileges. \\
+\textbf{Main Flow} &
+1. Administrator opens the ops/config interface and selects Add/Edit Session. \\
+2. Administrator provides provider session key, competition name, circuit, session type, and scheduled window. \\
+3. System validates the parameters, stores session metadata, and schedules the ingestion adapter (UC1). \\
+\textbf{Postconditions} & Session appears in the catalog and is tracked automatically during its scheduled window. \\
+\textbf{Exceptions} & E1 (Duplicate Session Key): System prevents duplicate ingestion jobs and prompts the admin to update the existing entry. \\
+\bottomrule
+\end{tabular}
+\caption{Use Case UC10: Configure Tracked Sessions.}
+\label{tab:uc10}
+\end{table}
+
+\subsubsection{Sequence Diagrams}
+Figures~\ref{fig:seq1}--\ref{fig:seq3} model the end-to-end interaction flows for RacePulse's core use cases, including priority race-control alerts and environmental/network fault handling.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_seq1.png}
+    \caption{Sequence Diagram: Live Data Ingestion, Selective Filtering, and Priority Alert Delivery (UC1, UC2, UC4--UC6).}
+    \label{fig:seq1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_seq2.png}
+    \caption{Sequence Diagram: Fault Handling --- Workload Spike Buffering, OpenF1 Outage Backfill, and Consumer Isolation.}
+    \label{fig:seq2}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_seq3.png}
+    \caption{Sequence Diagram: Historical Multi-Race Querying and Time-Synchronized Session Replay (UC7, UC8).}
+    \label{fig:seq3}
+\end{figure}
+
+\subsubsection{Activity Diagrams}
+Figures~\ref{fig:act1} and~\ref{fig:act2} capture the parallel branching logic of the data ingestion pipeline and the dual-access (GUI vs. API) subscription configuration workflow.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_act1.png}
+    \caption{Activity Diagram: End-to-End OpenF1 Ingestion, Validation, Parallel Persistence, and Priority Routing.}
+    \label{fig:act1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_act2.png}
+    \caption{Activity Diagram: Consumer Subscription and Filter Configuration Workflow (UC3, UC9).}
+    \label{fig:act2}
+\end{figure}
+
+\subsubsection{Functional Requirements List}
+\begin{itemize}
+    \item \textbf{FR1 (Data Acquisition):} The system shall ingest car telemetry, circuit positions, lap/sector times, driver positions/intervals, pit stops, weather readings, and race-control events from OpenF1.
+    \item \textbf{FR2 (Data Normalization \& Validation):} The system shall validate incoming OpenF1 payloads and convert them into a provider-independent internal schema (supporting future non-F1 competitions and new data sources).
+    \item \textbf{FR3 (Persistent Storage):} The system shall persist all acquired live and historical session data for at least five years.
+    \item \textbf{FR4 (Buffering under Load):} The system shall buffer incoming data during temporary workload spikes to prevent uncontrolled silent data loss.
+    \item \textbf{FR5 (Subscription Management):} The system shall allow both GUI users and API consumers to create, modify, and cancel subscriptions filtering by session, data category, car, or driver.
+    \item \textbf{FR6 (Selective Live Delivery):} The system shall deliver only the data matching each consumer's active subscription filters.
+    \item \textbf{FR7 (Priority Race-Control Delivery):} The system shall classify critical race-control events (e.g., red flags, safety car, VSC) as high priority and expedite their delivery to subscribed consumers.
+    \item \textbf{FR8 (GUI Live Visualization):} The system shall provide a GUI displaying live car positions, timing tables, gaps, weather, and race-control alerts.
+    \item \textbf{FR9 (API Streaming \& Authentication):} The system shall authenticate external software systems and provide programmatic streaming endpoints for live data.
+    \item \textbf{FR10 (Historical Querying):} The system shall allow consumers (via GUI and API) to query stored sessions by race, driver, car, lap, time interval, and data type, returning paginated results.
+    \item \textbf{FR11 (Historical Session Replay):} The system shall allow GUI users to replay archived sessions with play, pause, seek, and playback-speed controls.
+    \item \textbf{FR12 (Consumer Fault Isolation):} The system shall isolate slow or disconnected consumers so individual failures do not impact other active consumers.
+    \item \textbf{FR13 (Session Configuration):} The system shall allow administrators to register and configure racing sessions to be ingested.
+\end{itemize}
+
+\subsubsection{Requirements Mapping (Traceability Matrices)}
+Tables~\ref{tab:fr_trace} and~\ref{tab:nfr_trace} establish full end-to-end traceability from project goals (G1--G6) and product functions (PF-1--PF-6) down to functional requirements, performance constraints, use cases, and verification methods.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llllll}
+\toprule
+\textbf{Goal} & \textbf{PF} & \textbf{Req. ID} & \textbf{Requirement Summary} & \textbf{Covering UC(s)} & \textbf{Verification Method} \\
+\midrule
+G1, G6 & PF-1 & FR1, FR2 & OpenF1 ingestion \& schema normalization & UC1 & Integration Test \\
+G4 & PF-2 & FR3 & 5-year persistent archiving & UC2 & System / Storage Test \\
+G1, G5 & PF-1 & FR4 & Spike buffering (no silent loss) & UC1 & Load / Stress Test \\
+G2 & PF-3 & FR5, FR6 & Selective subscription filtering & UC3, UC4, UC6 & Unit \& Integration Test \\
+G3 & PF-4 & FR7 & Priority race-control alerts ($<1$~s) & UC5 & Latency / System Test \\
+G3 & PF-4, PF-6 & FR8 & GUI live race dashboard & UC4 & Acceptance Test (UI) \\
+G2, G3 & PF-4, PF-6 & FR9 & Authenticated API streaming & UC6, UC9 & API Integration Test \\
+G4 & PF-5, PF-6 & FR10 & Historical multi-criteria querying & UC7, UC9 & System / Query Test \\
+G4 & PF-5 & FR11 & Historical session replay & UC8 & Acceptance Test (UI) \\
+G5 & PF-4 & FR12 & Consumer fault isolation & UC4, UC6 & Chaos / Fault Test \\
+G1, G6 & PF-1 & FR13 & Admin session configuration & UC10 & Functional Test \\
+\bottomrule
+\end{tabular}
+\caption{Functional Requirements Traceability Matrix (Goals $\rightarrow$ PF $\rightarrow$ FR $\rightarrow$ UC).}
+\label{tab:fr_trace}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+\textbf{NFR ID} & \textbf{Description} & \textbf{Impacted UC(s)} & \textbf{Verification Metric} \\
+\midrule
+PR-1 & Live data delivery under normal load & UC1, UC4, UC6 & p95 latency $<2$~s \\
+PR-2 & Priority race-control event delivery & UC1, UC5 & Latency $<1$~s \\
+PR-3 & Workload peak resilience & UC1, UC2 & 0 silent dropped frames \\
+PR-4 & Live-session service availability & UC1, UC4, UC5, UC6 & Uptime $\geq 99.9\%$ \\
+PR-5 & Long-term historical data retention & UC2, UC7, UC8 & Retention $\geq 5$ years \\
+PR-6 & Historical query initial responsiveness & UC7, UC8 & First results $\leq 3$~s \\
+PR-7 & Initial concurrent consumer capacity & UC4, UC6 & 10,000 GUI + 100 API \\
+PR-8 & Future evolutionary scalability & All & $10\times$ load without redesign \\
+\bottomrule
+\end{tabular}
+\caption{Non-Functional Requirements Traceability Matrix.}
+\label{tab:nfr_trace}
+\end{table}
 
 \subsection{Performance Requirements}
-% TODO: Measurable non-functional requirements (NFRs) PR-1..PR-8:
-%       latency (2 s / 1 s), throughput, no silent data loss, 99.9% availability,
-%       5-year retention, 3 s historical first-results, capacity 10k users + 100
-%       systems, consumer isolation. Add how each will be verified (feeds DD §5).
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{ID} & \textbf{Performance Requirement} & \textbf{Target Metric} \\
+\midrule
+PR-1 & Live data timeliness under normal load & $<2$~s for $\geq 95\%$ of messages \\
+PR-2 & Priority race-control event timeliness (red flag, safety car) & $<1$~s from reception \\
+PR-3 & Ingestion resilience under temporary workload peaks & Zero uncontrolled silent data loss \\
+PR-4 & Live-session service availability & $\geq 99.9\%$ during active sessions \\
+PR-5 & Historical data retention duration & $\geq 5$ years \\
+PR-6 & Historical query initial response time & $\leq 3$~s for first results \\
+PR-7 & Initial concurrent consumer capacity & $\geq 10,000$ human users + 100 external systems \\
+PR-8 & Future evolutionary scaling target & $10\times$ initial capacity without redesign \\
+\bottomrule
+\end{tabular}
+\caption{Summary of Performance Requirements (PR-1 to PR-8).}
+\end{table}
 
 \subsection{Design Constraints}
 
 \subsubsection{Standards compliance}
-% TODO: Standards to comply with (HTTP/REST, JSON, WebSocket/SSE, time sync).
+The platform shall adhere to HTTP/1.1 or HTTP/2, RESTful API conventions, RFC 6455 (WebSocket), TLS 1.3, and UTF-8 JSON encoding.
 
 \subsubsection{Hardware limitations}
-% TODO: Deployment targets, storage sizing for 5-year retention (back-of-envelope).
+Client applications shall run smoothly on consumer-grade devices without specialized hardware. Server workloads shall be containerizable on commodity cloud nodes.
 
 \subsubsection{Any other constraint}
-% TODO: "All acquired data stored persistently" (mandated), OpenF1 rate limits,
-%       live-data exclusion, open-source/licensing.
+Data schemas must remain decoupled from OpenF1 (DOM-2) to allow future onboarding of new racing competitions and additional circuit devices.
 
 \subsection{Software System Attributes}
-
-\subsubsection{Reliability}
-% TODO: Fault tolerance, no silent loss, at-least-once delivery.
-
-\subsubsection{Availability}
-% TODO: 99.9% of a session (cross-ref PR-4); consumer isolation (PR-8).
-
-\subsubsection{Security}
-% TODO: API auth/authorization, rate limiting; public GUI vs. authenticated API.
-
-\subsubsection{Maintainability}
-% TODO: Modularity, logging, config, CI. Anchor §6.4 evolvability here
-%       (10x consumers without redesign, new sources, new analyses).
-
-\subsubsection{Portability}
-% TODO: Other racing series, extra physical devices, no hard coupling to the
-%       OpenF1 schema or a single client application.
+\begin{itemize}
+    \item \textbf{Reliability:} Incoming bursts are buffered persistently; transient external API outages are handled via exponential backoff and backfill.
+    \item \textbf{Availability:} $\geq 99.9\%$ uptime during active racing sessions (PR-4), with individual consumer failure isolation.
+    \item \textbf{Security:} TLS 1.3 in transit, API-key authentication for external systems, input validation, and rate limiting.
+    \item \textbf{Maintainability:} Modular separation between ingestion adapters, routing, persistence, and presentation.
+    \item \textbf{Portability:} Browser-based GUI compatible with major desktop/mobile browsers; containerized backend services.
+\end{itemize}

@@ -1,0 +1,15 @@
+@startuml SessionLifecycle
+skinparam shadowing false
+
+[*] --> Scheduled : Session created in calendar
+
+Scheduled --> LiveActive : Session start time reached\n& upstream feed active
+LiveActive --> Suspended : Red Flag / Session suspended
+Suspended --> LiveActive : Green Flag / Session resumed
+LiveActive --> Finished : Checkered flag / Official end
+Suspended --> Finished : Race director terminates session
+Finished --> Archived : All telemetry & events verified\nand indexed for 5-year retention
+
+Archived --> [*]
+@enduml
+

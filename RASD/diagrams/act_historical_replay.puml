@@ -1,0 +1,29 @@
+@startuml ActHistoricalReplay
+skinparam shadowing false
+
+|Human User|
+start
+:Open Replay Explorer in GUI;
+:Select Season, Race Weekend & Session;
+:Choose optional car/driver & layer filters;
+:Click "Load Replay";
+
+|RacePulse Platform|
+:Query historical index (< 3s first results);
+if (Session data available?) then (yes)
+  :Stream circuit geometry, initial standings,\nweather & race-control timeline;
+  |Human User|
+  :Click Play / Set speed (1x, 2x, 5x)\nor Scrub timeline;
+  |RacePulse Platform|
+  :Synchronize car coordinates, gaps,\nlap times, telemetry & flags for timestamp t;
+  |Human User|
+  :Inspect live-like replay & telemetry charts;
+  if (Pause or Seek?) then (yes)
+    :Update playback cursor;
+  endif
+else (no)
+  :Display "Session not yet archived" notice;
+endif
+stop
+@enduml
+

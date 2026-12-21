@@ -1,0 +1,20 @@
+@startuml SubscriptionLifecycle
+skinparam shadowing false
+
+[*] --> Draft : Consumer opens filter builder
+
+Draft --> ActiveStreaming : Validate & confirm filters
+ActiveStreaming --> Backpressured : Consumer slow /\ntemporary burst buffer active
+Backpressured --> ActiveStreaming : Buffer drained within SLA
+ActiveStreaming --> Paused : Consumer pauses stream
+Paused --> ActiveStreaming : Consumer resumes stream
+ActiveStreaming --> Disconnected : Network drop / client crash\n(fault isolated)
+Backpressured --> Disconnected : Buffer timeout / client unreachable
+Disconnected --> ActiveStreaming : Reconnect & resume from offset
+ActiveStreaming --> Revoked : Consumer unsubscribes /\nsession ends
+Paused --> Revoked : Consumer unsubscribes
+Disconnected --> Revoked : TTL expired
+
+Revoked --> [*]
+@enduml
+

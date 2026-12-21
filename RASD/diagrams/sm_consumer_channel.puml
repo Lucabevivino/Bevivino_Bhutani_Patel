@@ -1,0 +1,21 @@
+@startuml
+skinparam shadowing false
+
+[*] --> Connecting : Consumer opens WSS / SSE stream
+
+Connecting --> Authenticated : JWT / API key &\nsubscription ownership verified
+Connecting --> Rejected : Invalid credentials or\nrevoked subscription
+Rejected --> [*]
+
+Authenticated --> StreamingHealthy : Dedicated bounded\negress buffer allocated
+
+StreamingHealthy --> Throttled : Consumer read rate slower\nthan egress rate (buffer > 75%)
+Throttled --> StreamingHealthy : Consumer drains buffer\nbelow low-watermark
+
+Throttled --> IsolatedClosed : Buffer overflow or\nbackpressure timeout exceeded
+StreamingHealthy --> IsolatedClosed : Socket disconnect / heartbeat timeout\n(peers unaffected)
+StreamingHealthy --> GracefullyClosed : Consumer closes stream or\nsession ends
+
+IsolatedClosed --> [*]
+GracefullyClosed --> [*]
+@enduml

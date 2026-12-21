@@ -1,0 +1,16 @@
+@startuml IngestionPipeline
+skinparam shadowing false
+
+[*] --> Idle : System initialized
+
+Idle --> Ingesting : Session becomes LiveActive
+Ingesting --> BufferingPeak : Workload spike detected\n(queue depth > threshold)
+BufferingPeak --> Ingesting : Backlog drained,\nno silent data loss
+Ingesting --> DegradedUpstream : OpenF1 timeout / HTTP 5xx
+DegradedUpstream --> Ingesting : Upstream recovered,\nbackfill gap completed
+Ingesting --> Persisted : Session Finished &\nfinal archival flush complete
+DegradedUpstream --> Persisted : Session Finished &\nreconciliation complete
+
+Persisted --> [*]
+@enduml
+

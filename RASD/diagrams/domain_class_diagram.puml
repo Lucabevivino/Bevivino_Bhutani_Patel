@@ -1,0 +1,183 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam packageStyle rectangle
+skinparam nodesep 65
+skinparam ranksep 55
+
+abstract class Consumer {
+  +consumerId: UUID
+  +createdAt: DateTime
+  +status: ConsumerStatus
+}
+
+class HumanUser {
+  +username: String
+  +email: String
+  +passwordHash: String
+  +role: UserRole
+}
+
+class ExternalSystem {
+  +systemName: String
+  +organization: String
+  +apiKeyHash: String
+  +callbackEndpoint: URL
+  +rateLimitTier: Tier
+}
+
+class Subscription {
+  +subscriptionId: UUID
+  +channel: DeliveryChannel
+  +active: Boolean
+  +createdAt: DateTime
+}
+
+class FilterCriteria {
+  +dataTypes: Set<DataType>
+  +carNumbers: Set<Int>
+  +driverCodes: Set<String>
+  +lapRange: IntRange
+  +minSeverity: Severity
+}
+
+class Competition {
+  +competitionId: String
+  +name: String
+  +category: String
+}
+
+class Season {
+  +year: Int
+}
+
+class RaceWeekend {
+  +weekendId: UUID
+  +circuitName: String
+  +country: String
+  +trackLengthKm: Float
+}
+
+class CircuitLayout {
+  +layoutId: UUID
+  +geoJsonGeometry: String
+  +sectorBoundaries: List<Float>
+}
+
+class RacingSession {
+  +sessionKey: Int
+  +sessionType: SessionType
+  +startTime: DateTime
+  +endTime: DateTime
+  +status: SessionStatus
+}
+
+class Driver {
+  +driverNumber: Int
+  +fullName: String
+  +acronym: String
+  +teamName: String
+}
+
+class Car {
+  +carId: String
+  +carNumber: Int
+}
+
+abstract class DataItem {
+  +itemId: UUID
+  +timestamp: DateTime
+  +ingestedAt: DateTime
+  +sourceProvider: String
+}
+
+class TelemetrySample {
+  +speedKmh: Float
+  +throttlePct: Float
+  +brakePct: Float
+  +gear: Int
+  +rpm: Int
+  +drsStatus: Int
+}
+
+class LocationSample {
+  +x: Float
+  +y: Float
+  +z: Float
+}
+
+class LapTimingRecord {
+  +lapNumber: Int
+  +lapDurationSec: Float
+  +sector1Sec: Float
+  +sector2Sec: Float
+  +sector3Sec: Float
+  +position: Int
+  +gapToLeaderSec: Float
+}
+
+class PitStop {
+  +lapNumber: Int
+  +pitDurationSec: Float
+}
+
+class WeatherSample {
+  +airTempC: Float
+  +trackTempC: Float
+  +humidityPct: Float
+  +rainfall: Boolean
+  +windSpeedMs: Float
+}
+
+class RaceControlEvent {
+  +category: String
+  +flag: FlagType
+  +message: String
+  +severity: Severity
+}
+
+interface DataSourceAdapter {
+  +fetchHistoricalSession(sessionKey: Int): List<DataItem>
+  +streamLiveSession(sessionKey: Int): Stream<DataItem>
+  +getProviderHealth(): AdapterHealth
+}
+
+class OpenF1Adapter {
+  +baseUrl: URL
+  +pollingRateHz: Float
+}
+
+class TracksideSensorAdapter {
+  +gatewayEndpoint: URL
+  +sensorProtocol: String
+}
+
+Consumer <|-- HumanUser
+Consumer <|-- ExternalSystem
+Consumer "1" *-- "0..*" Subscription : owns >
+Subscription "1" *-- "1" FilterCriteria : specifies >
+Subscription "0..*" --> "1" RacingSession : targets >
+
+Competition "1" *-- "1..*" Season : organizes >
+Season "1" *-- "1..*" RaceWeekend : includes >
+RaceWeekend "1" --> "1" CircuitLayout : uses >
+RaceWeekend "1" *-- "1..*" RacingSession : hosts >
+
+RacingSession "1" o-left- "1..*" Car : participants >
+Car "1" -down-> "1" Driver : driven by >
+
+RacingSession "1" *-- "0..*" DataItem : records >
+DataItem <|-- TelemetrySample
+DataItem <|-- LocationSample
+DataItem <|-- LapTimingRecord
+DataItem <|-- PitStop
+DataItem <|-- WeatherSample
+DataItem <|-- RaceControlEvent
+
+DataItem "0..*" -left-> "0..1" Car : relates to >
+
+DataSourceAdapter <|.. OpenF1Adapter
+DataSourceAdapter <|.. TracksideSensorAdapter
+DataSourceAdapter ..> DataItem : normalizes >
+@enduml

@@ -1,0 +1,30 @@
+@startuml
+skinparam shadowing false
+
+actor "External System\n/ Human User" as Consumer
+participant "API Gateway\n(Auth & Rate Limit)" as GW
+participant "Historical Query\nEngine" as Query
+database "Metadata Index\n(Hot SSD)" as MetaDB
+database "5-Year Time-Series\nArchive" as TSDB
+
+Consumer -> GW : GET /v1/drivers/LEC/evolution?seasons=2024,2025
+GW -> GW : Verify JWT / API key & rate limit
+GW -> Query : Forward validated query
+Query -> MetaDB : Lookup driver & session keys
+MetaDB --> Query : Session list & standings metadata
+Query --> GW : 200 OK (First results < 3s)
+GW --> Consumer : JSON driver evolution summary
+
+Consumer -> GW : GET /v1/sessions/9472/telemetry?cars=16&laps=12-14&cursor=0
+GW -> Query : Execute filtered telemetry slice query
+Query -> Query : Validate required car/lap bounds
+alt Unbounded query (no car/lap filter)
+  Query --> GW : 400 Bad Request (Filter required)
+  GW --> Consumer : Error payload with guidance
+else Bounded query
+  Query -> TSDB : Partitioned range scan (session=9472, car=16, laps=12..14)
+  TSDB --> Query : Page 1 (1,000 samples) + nextCursor
+  Query --> GW : 200 OK (gzip JSON + X-Next-Cursor)
+  GW --> Consumer : Paginated telemetry slice (< 3s)
+end
+@enduml

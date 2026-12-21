@@ -1,0 +1,32 @@
+@startuml
+skinparam shadowing false
+
+participant "OpenF1 Provider" as OpenF1
+participant "OpenF1Adapter" as Adapter
+participant "Ingestion State\nMonitor" as Monitor
+participant "Live Fan-Out\nRouter" as Router
+participant "5-Year Archive" as Archive
+actor "Connected Live\nConsumers" as Consumers
+
+OpenF1 -> Adapter : Telemetry batch (t = 14:22:01Z)
+Adapter -> Archive : Persist batch (seq 1042)
+Adapter -> Router : Dispatch live updates
+
+OpenF1 -x Adapter : HTTP 504 Gateway Timeout (t = 14:22:05Z)
+Adapter -> Monitor : Report upstream failure (last_ok = 14:22:01Z)
+Monitor -> Monitor : Transition Ingesting -> DegradedUpstream
+Monitor -> Router : Emit DegradedStatus frame
+Router -> Consumers : Show "Upstream feed delayed — reconnecting"
+
+loop Exponential Backoff (2s, 4s, 8s)
+  Adapter -> OpenF1 : Health / poll retry
+  OpenF1 -x Adapter : Connection timeout
+end
+
+Adapter -> OpenF1 : Retry poll (t = 14:22:20Z)
+OpenF1 --> Adapter : 200 OK + records [14:22:01Z .. 14:22:20Z]
+Adapter -> Archive : Idempotent backfill upsert (zero duplicates)
+Adapter -> Router : Emit recovered updates + RecoveryStatus frame
+Monitor -> Monitor : Transition DegradedUpstream -> Ingesting
+Router -> Consumers : Clear warning & resume live feed
+@enduml

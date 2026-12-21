@@ -1,0 +1,25 @@
+@startuml SeqPriorityDelivery
+skinparam shadowing false
+
+participant "OpenF1 Provider" as OpenF1
+participant "Ingestion & Normalizer" as Ingest
+participant "Durable Peak Buffer" as Buffer
+participant "Persistent Archive" as DB
+participant "Priority Router" as Router
+participant "Healthy Consumer A" as ConsA
+participant "Failing Consumer B" as ConsB
+
+OpenF1 -> Ingest : Telemetry batch (3.7 Hz/car)
+Ingest -> Buffer : Enqueue normalized TelemetrySample
+Buffer -> DB : Persist batch (no silent loss)
+Buffer -> Router : Dispatch TelemetrySample (< 2s SLA)
+Router -> ConsA : Push matching car telemetry
+Router -x ConsB : Push fails (timeout)
+note right of ConsB : Consumer B isolated;\nConsA unaffected
+
+OpenF1 -> Ingest : Critical RaceControlEvent (RED FLAG)
+Ingest -> Router : Fast-track to Priority Lane
+Ingest -> DB : Persist RaceControlEvent
+Router -> ConsA : Immediate push (< 1s SLA)
+@enduml
+

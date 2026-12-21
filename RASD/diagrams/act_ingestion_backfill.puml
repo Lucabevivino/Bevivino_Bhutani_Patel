@@ -1,0 +1,35 @@
+@startuml
+skinparam shadowing false
+
+|OpenF1 Adapter|
+start
+:Poll / Stream active session endpoints\n(telemetry 3.7Hz, weather, race control);
+if (Upstream HTTP 200 OK?) then (yes)
+  |Ingestion & Normalizer|
+  :Validate schema & convert to canonical DataItem;
+  :Assign idempotent key (sessionKey, type, car, ts);
+  if (CriticalSeverity RaceControl?) then (yes)
+    :Bypass standard buffer -> Priority Topic;
+  else (no)
+    if (Load > nominal threshold?) then (yes)
+      :Buffer in durable peak queue\n(bounded delay, zero silent drop);
+    else (no)
+      :Forward to standard stream topic;
+    endif
+  endif
+  :Persist batch to 5-Year Archive;
+else (no - timeout / 5xx)
+  |Ingestion & Normalizer|
+  :Transition to DegradedUpstream state;
+  :Emit "Upstream feed delayed" notice to GUI & API;
+  :Record missing interval [t_last, t_now];
+  repeat
+    :Wait exponential backoff;
+    :Probe OpenF1 endpoint;
+  repeat while (Upstream recovered?) is (no)
+  -> yes;
+  :Fetch missed window [t_last, t_now];
+  :Idempotently backfill Archive & notify recovery;
+endif
+stop
+@enduml

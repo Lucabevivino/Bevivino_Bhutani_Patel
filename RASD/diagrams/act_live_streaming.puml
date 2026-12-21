@@ -1,0 +1,38 @@
+@startuml ActLiveStreaming
+skinparam shadowing false
+
+|Consumer (GUI / External App)|
+start
+:Authenticate (JWT / API Key);
+:Select active session & filter criteria;
+:Open live stream (WebSocket / SSE);
+
+|RacePulse Platform|
+:Validate token & subscription scope;
+if (Valid subscription?) then (yes)
+  :Register isolated consumer channel;
+  fork
+    :Receive ingested events from OpenF1;
+    if (Critical Race-Control Event?) then (yes)
+      :Route via priority queue (< 1s SLA);
+    else (no)
+      :Route via standard filter queue (< 2s SLA);
+    endif
+    :Filter by consumer's DataTypes & Cars;
+    if (Consumer channel healthy?) then (yes)
+      :Push filtered payload to consumer;
+    else (no)
+      :Buffer briefly / close faulty channel\n(isolate other consumers);
+      stop
+    endif
+  fork again
+    |Consumer (GUI / External App)|
+    :Receive & render / process live updates;
+  end fork
+else (no)
+  :Return HTTP 400 / 403 error;
+  stop
+endif
+stop
+@enduml
+

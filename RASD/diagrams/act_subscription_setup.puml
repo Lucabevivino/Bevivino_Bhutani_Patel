@@ -1,0 +1,24 @@
+@startuml ActSubscriptionSetup
+skinparam shadowing false
+
+|Consumer|
+start
+:Navigate to Subscription Builder (GUI or API);
+:Select target RacingSession;
+:Choose DataTypes (Telemetry, Location,\nLaps, PitStops, Weather, RaceControl);
+:Optionally select specific Cars / Drivers / Laps;
+:Submit subscription request;
+
+|RacePulse Platform|
+:Authenticate consumer identity;
+:Validate selected DataTypes & Car numbers;
+if (Parameters valid?) then (yes)
+  :Persist Subscription & FilterCriteria;
+  :Assign unique subscriptionId;
+  :Return confirmation & stream endpoint;
+else (no)
+  :Return validation error details;
+endif
+stop
+@enduml
+

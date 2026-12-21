@@ -1,0 +1,55 @@
+@startuml UseCaseDiagram
+left to right direction
+skinparam shadowing false
+
+actor "Consumer" as Consumer
+actor "Human User\n(Enthusiast)" as HumanUser
+actor "External System\n(3rd-Party App)" as ExternalSystem
+actor "OpenF1 Data Provider" as OpenF1 <<External System>>
+actor "Platform Administrator" as Admin
+
+HumanUser --|> Consumer
+ExternalSystem --|> Consumer
+
+rectangle "RacePulse Platform" {
+  package "Identity & Subscription Management" {
+    usecase "User Registration & Login\n[UC1]" as UC1
+    usecase "API Key & System Registration\n[UC2]" as UC2
+    usecase "Configure Selective Subscription\n[UC3]" as UC3
+  }
+
+  package "Live Race Distribution" {
+    usecase "Live Race Monitoring via GUI\n[UC4]" as UC4
+    usecase "Programmatic Live Streaming via API\n[UC5]" as UC5
+    usecase "Priority Race-Control Distribution\n[UC10]" as UC10
+  }
+
+  package "Historical Replay & Analytics" {
+    usecase "Historical Session Replay via GUI\n[UC6]" as UC6
+    usecase "Query Historical Laps, Weather & Evolution\n[UC7]" as UC7
+    usecase "Extract Filtered Telemetry Slice\n[UC8]" as UC8
+  }
+
+  package "Ingestion, Resilience & Evolution" {
+    usecase "Ingest & Normalize Session Data\n[UC9]" as UC9
+    usecase "Handle Workload Peaks & Faults\n[UC11]" as UC11
+    usecase "Onboard New Competition / Source\n[UC12]" as UC12
+  }
+}
+
+HumanUser --> UC1
+ExternalSystem --> UC2
+Consumer --> UC3
+
+HumanUser --> UC4
+HumanUser --> UC6
+ExternalSystem --> UC5
+Consumer --> UC7
+ExternalSystem --> UC8
+
+OpenF1 --> UC9
+UC9 ..> UC10 : <<include>>
+UC9 ..> UC11 : <<extend>>
+Admin --> UC12
+@enduml
+

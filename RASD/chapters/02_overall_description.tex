@@ -1,184 +1,124 @@
-% Chapter 2 — Overall Description
 \section{Overall Description}
 
-\subsection{Product perspective}
-RacePulse acts as a distributed intermediary platform between OpenF1 (the sole external data provider representing circuit sensors, car telemetry, timing systems, weather stations, and race-control feeds) and heterogeneous downstream consumers (human enthusiasts via GUI and external software systems via API).
+This section provides a high-level conceptual view of RacePulse, illustrating real-world usage scenarios, the underlying domain entities and their lifecycles, core product functions, consumer characteristics, and explicit domain assumptions.
+
+\subsection{Product Perspective}
+
+RacePulse operates as an independent, cloud-ready distributed platform positioned between external motorsport data providers (specifically OpenF1) and diverse downstream consumers.
+
+\subsubsection{Clarification of Ambiguities and Design Decisions}
+In accordance with the R\&DD assignment guidelines, several open points in the problem description have been resolved as follows:
+\begin{enumerate}
+    \item \textbf{Division Between GUI and API:} Both interfaces are part of RacePulse, but they are tailored to distinct workflows. The \textbf{GUI} prioritizes interactive live race dashboards, selective stream toggles, synchronized historical session replays, and visual telemetry comparisons. The \textbf{API} exposes full programmatic REST queries (for historical metadata, laps, weather, driver evolution, and filtered telemetry slices) and WebSocket/SSE streams (for live selective push). Administrative source onboarding is exposed via a restricted management endpoint/CLI rather than the public GUI.
+    \item \textbf{Authentication vs. Public Browsing:} To enforce selective subscriptions, rate limiting, and consumer isolation across 10,000+ users and 100 external systems, both human users (via JWT) and external systems (via scoped API keys) authenticate before opening live streams or executing heavy telemetry exports. Public session metadata calendars may be browsed in read-only mode.
+    \item \textbf{Live vs. Historical Scope Alignment (R\&DD vs. I\&T):} This RASD specifies the complete RacePulse platform—covering both ongoing live race distribution and historical replay/querying—as required by the R\&DD specification. Notice that in the subsequent I\&T prototype phase, live OpenF1 feeds (which require a paid tier) are out of scope and will be substituted or simulated using historical OpenF1 sessions; the architecture specified here supports both seamlessly via the \texttt{DataSourceAdapter} abstraction.
+\end{enumerate}
 
 \subsubsection{Scenarios}
-The following real-world scenarios illustrate how different actors interact with RacePulse across live streaming, historical replay, programmatic analytics, fault isolation, and administration.
 
-\paragraph{Scenario 1: Live Race Watching with Selective Filtering (GUI)}
-\textbf{Actor:} Marco (Racing Enthusiast). \textbf{Setting:} Sunday Italian Grand Prix, live session. \textbf{Goal:} Follow live race standings and safety interventions without receiving raw telemetry noise.
+\paragraph{[S1] Human user registers and configures selective live subscriptions}
+Marco is a Formula~1 enthusiast who wants to follow Grand Prix weekends without being overwhelmed by telemetry for all 20 cars. He opens the RacePulse web GUI, registers an account with username, email, and password, and logs in. On the Live Dashboard, he opens the Selective Subscription panel, selects the ongoing Monza Grand Prix session, enables \textit{Car Telemetry}, \textit{Lap Times}, \textit{Weather}, and \textit{Race-Control Alerts}, and restricts car telemetry to his two favorite drivers (\texttt{\#16 LEC} and \texttt{\#1 VER}). RacePulse persists his filter profile and establishes a dedicated streaming channel delivering only the selected updates.
 
-Marco opens the RacePulse web GUI alongside the TV broadcast. He is not interested in raw RPM or throttle traces; he wants car positions on the circuit map, the live timing tower (lap times and gaps), and race-control flags.
-\begin{enumerate}
-    \item Marco opens the landing page and selects the active Monza Race session marked with a LIVE badge.
-    \item He opens the non-blocking filter sidebar and enables Positions, Intervals/Lap Times, and Race-Control Events, leaving Car Telemetry disabled.
-    \item RacePulse updates his WebSocket subscription and streams only the selected categories. Position updates appear within 2 seconds of OpenF1 reception.
-    \item On Lap 24, an incident at Turn 4 triggers a Safety Car. RacePulse displays a high-priority yellow alert banner at the top of his dashboard within 1 second.
-\end{enumerate}
+\paragraph{[S2] Racing enthusiast monitors an ongoing race with priority race-control alerts}
+During Lap 34 of the Monza Grand Prix, a car spins in Sector~2 and Race Control deploys a Yellow Flag followed by a Safety Car. OpenF1 emits the race-control event, which RacePulse ingests and routes through its priority fast-path. Marco receives the red/yellow alert banner in his GUI within 1 second of ingestion, alongside continuous 3.7~Hz telemetry updates for his two subscribed cars arriving within 2 seconds. He sees track temperature rising and checks weather updates without receiving telemetry packets for the other 18 cars.
 
-\paragraph{Scenario 2: Historical Race Replay (GUI)}
-\textbf{Actor:} Elena (Casual Fan). \textbf{Setting:} Monday evening after missing the live race. \textbf{Goal:} Rewatch the closing 15 laps of a completed Grand Prix and inspect weather changes.
+\paragraph{[S3] Racing enthusiast replays a historical racing session}
+Elena missed Sunday's Silverstone Grand Prix and opens RacePulse the next evening. She navigates to the Historical Race Replay section, picks the 2024 Silverstone Race, and clicks \textit{Load Replay}. Within 3 seconds, RacePulse loads the circuit geometry, initial grid, weather timeline, and race-control markers. Elena presses \textit{Play} at $2\times$ speed, watching car position markers move smoothly around the track while gaps, lap times, pit stops, and rain onset events update synchronously. She clicks a \textit{Yellow Flag} marker on the timeline to jump straight to Lap~27 and inspect the incident.
 
-Elena missed the 2025 Monaco Grand Prix and wants to replay the decisive final stint between the race leaders.
-\begin{enumerate}
-    \item Elena opens the Historical Archive, filters by season (2025), circuit (Monaco), and session type (Race), then clicks Replay.
-    \item Within 3 seconds, RacePulse loads session metadata and the initial track state.
-    \item Elena drags the replay timeline to Lap 63, sets playback speed to $2\times$, and selects two competing drivers (\#16 LEC and \#81 PIA) to compare intervals and pit-stop history.
-    \item She pauses on Lap 70 to inspect the exact weather snapshot (rainfall, air temperature, and track temperature) recorded at that timestamp.
-\end{enumerate}
+\paragraph{[S4] Third-party developer integrates programmatic telemetry streaming}
+\textit{TrackAnalytics Lab} builds a real-time pit-strategy optimizer. Their lead developer registers their application on the RacePulse Developer Console, receives a Client ID and scoped API key, and opens a WebSocket connection to \texttt{/v1/stream} subscribing only to \textit{Lap Timing}, \textit{Pit Stops}, \textit{Weather}, and \textit{Telemetry} for McLaren cars. RacePulse pushes normalized JSON frames strictly matching the subscription criteria, enabling their optimizer to run without parsing unwanted car streams.
 
-\paragraph{Scenario 3: Third-Party Live Telemetry Consumption (API)}
-\textbf{Actor:} ApexAnalytics (External Software System). \textbf{Setting:} Live Qualifying session (Q3). \textbf{Goal:} Consume high-frequency telemetry for only two selected cars without losing packets during traffic peaks.
+\paragraph{[S5] Third-party application queries historical multi-race evolution and lap weather}
+A motorsport journalism portal wants to publish an article analyzing Charles Leclerc's qualifying and race position evolution across five consecutive European rounds, plus the exact track temperature and wind speed during Lap~12 of Spa-Francorchamps. Using the RacePulse REST API, the portal executes parameterized queries against the 5-year historical archive and receives structured initial results within 3 seconds, followed by a paginated telemetry slice for Laps~12--14.
 
-ApexAnalytics powers a real-time braking-point comparison widget for cars \#16 and \#44.
-\begin{enumerate}
-    \item The external client authenticates via its API key and submits a streaming subscription requesting Car Telemetry ($\approx 3.7$ Hz) strictly for cars \#16 and \#44.
-    \item RacePulse validates the key and filter specification, then pushes only matching JSON telemetry frames, eliminating unnecessary bandwidth for the other 18 cars.
-    \item During the final minute of Q3, when all cars run simultaneously and thousands of fans connect, a temporary workload spike occurs. RacePulse buffers incoming OpenF1 samples so short delays occur instead of silently dropping telemetry frames.
-\end{enumerate}
+\paragraph{[S6] Temporary workload peak during race start}
+At lights out, all 20 cars accelerate simultaneously while telemetry rates, location updates, sector triggers, and thousands of concurrent dashboard connections spike sharply. RacePulse's ingestion buffer absorbs the transient burst in a durable queue instead of shedding messages. Routine telemetry experiences a brief sub-second queuing delay while critical race-control messages bypass the standard queue, ensuring zero silent data loss across both the persistent archive and active consumers.
 
-\paragraph{Scenario 4: Historical Multi-Race Analysis (API)}
-\textbf{Actor:} StrategyLab (External Software System). \textbf{Setting:} Off-week performance analysis. \textbf{Goal:} Retrieve a driver's position evolution, lap times, and weather conditions across five past races.
+\paragraph{[S7] Individual consumer crash and fault isolation}
+During Lap~41, an external third-party system (\texttt{Client\_42}) suffers a software bug and stops reading from its WebSocket socket, causing severe backpressure on its connection. RacePulse detects the stalled consumer buffer, isolates and closes only \texttt{Client\_42}'s channel after the grace window, and logs the disconnect. All other 10,000+ human users and 99 external systems continue receiving live telemetry and race-control events uninterrupted.
 
-A data engineer runs a batch script analyzing wet-weather consistency over multiple historical seasons stored in the five-year archive.
-\begin{enumerate}
-    \item The script authenticates using its API key and sends an HTTPS GET request querying five completed session keys filtered by driver number, lap times, positions, and weather readings.
-    \item RacePulse validates the query parameters, hits its cache/archive, and returns the first paginated JSON page within 3 seconds.
-    \item The script iterates through subsequent cursor tokens to download the complete dataset without impacting any live RacePulse services.
-\end{enumerate}
+\paragraph{[S8] Upstream OpenF1 transient delay or unavailability}
+Mid-session, OpenF1 experiences a 15-second upstream HTTP timeout. RacePulse transitions its ingestion pipeline to a \textit{DegradedUpstream} state, displays a clear ``Upstream feed delayed — reconnecting'' status indicator on live GUIs and stream metadata headers, retries with exponential backoff, and backfills the missing sequence window as soon as OpenF1 responds, guaranteeing archive completeness.
 
-\paragraph{Scenario 5: Consumer Failure Isolation}
-\textbf{Actors:} Multiple Concurrent Consumers. \textbf{Setting:} Live Race with 10,000 GUI users and 100 API clients. \textbf{Goal:} Prevent a single stalled consumer from degrading service availability for other consumers.
+\paragraph{[S9] Platform evolution to a new competition and trackside sensors}
+In a future deployment, RacePulse is extended to support Formula~2 alongside Formula~1, ingest a new trackside acoustic/tire-temperature IoT sensor feed, and serve $10\times$ more simultaneous consumers (100,000 human users and 1,000 external systems). Because ingestion uses the pluggable \texttt{DataSourceAdapter} interface, core schemas generalize \texttt{Competition} and \texttt{DataItem}, and stateless distribution workers scale horizontally, the extension is delivered without redesigning the core platform or breaking existing clients.
 
-During peak race load, an external analytics server suffers a network freeze and stops reading frames from its open stream.
-\begin{enumerate}
-    \item The stalled consumer's per-client send buffer fills up to its configured threshold.
-    \item RacePulse detects the backpressure, isolates that client connection, and terminates it cleanly with a structured reconnect hint.
-    \item All 10,000 GUI users and the other 99 external API systems continue receiving live updates within the $<2$~s / $<1$~s latency bounds with zero interruption.
-\end{enumerate}
-
-\paragraph{Scenario 6: Configuring a New Tracked Session (Admin)}
-\textbf{Actor:} Platform Administrator. \textbf{Setting:} Thursday prior to a Grand Prix weekend. \textbf{Goal:} Register upcoming F1 sessions so RacePulse automatically ingests and archives them.
-\begin{enumerate}
-    \item The administrator authenticates to the administrative interface and enters the OpenF1 session keys, circuit metadata, and scheduled start/end times for Practice, Qualifying, and Race.
-    \item RacePulse validates the configuration, schedules the ingestion adapter, and updates the session catalog so consumers see the upcoming sessions on the landing page.
-    \item Once the session goes live, RacePulse verifies ingestion health and begins persisting all acquired samples to the five-year archive.
-\end{enumerate}
-
-\subsubsection{Domain Model \& Class Diagram}
-Figure~\ref{fig:domain_class} illustrates the conceptual UML Domain Class Diagram of RacePulse. The model captures all core entities required for live selective delivery, five-year historical archiving, session replay, and future evolution beyond Formula~1 (DOM-2).
+\subsubsection{Domain Class Diagram}
+Figure~\ref{fig:domain_class_diagram} depicts the conceptual domain model of RacePulse.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_domain_class.png}
-    \caption{UML Domain Class Diagram for the RacePulse platform.}
-    \label{fig:domain_class}
+    \includegraphics[width=\textwidth]{figures/domain_class_diagram.png}
+    \caption{RacePulse Domain Class Diagram (PlantUML source: \texttt{diagrams/domain\_class\_diagram.puml}).}
+    \label{fig:domain_class_diagram}
 \end{figure}
 
-Core Domain Entities:
+Key domain abstractions include:
 \begin{itemize}
-    \item \textbf{Consumer Hierarchy (Consumer, HumanUser, ExternalSystem):} Generalizes all data recipients. \texttt{HumanUser} interacts via the web GUI and can control \texttt{ReplaySession} instances; \texttt{ExternalSystem} authenticates with an API key (\texttt{apiKeyHash}) and consumes filtered streams within a rate-limit quota. Both track \texttt{connState} (Connected or Isolated) for fault isolation.
-    \item \textbf{Subscription \& Filtering (Subscription, FilterSpec):} Each \texttt{Consumer} owns zero or more \texttt{Subscription} instances targeting a specific \texttt{Session}. Each subscription is defined by a \texttt{FilterSpec} specifying the desired \texttt{DataCategory} set, optional car numbers or driver IDs, and a \texttt{priorityOnly} flag.
-    \item \textbf{Competition \& Session Hierarchy (Competition, Session, Car, Driver):} Introducing \texttt{Competition} decouples RacePulse from Formula~1 alone, enabling future non-F1 racing series without altering downstream schemas. Each \texttt{Session} holds a provider-neutral \texttt{sessionId} alongside its external \texttt{providerKey} (e.g., OpenF1 session key) and tracks participating Car--Driver pairs.
-    \item \textbf{Session Data Hierarchy (\texttt{SessionDataRecord} and subclasses):} Unifies all acquired time-series and event records under a single abstract superclass storing \texttt{timestamp}, \texttt{receivedAt} (used to measure end-to-end SLA latency), and \texttt{sourceProvider}. Six concrete subclasses cover high-frequency \texttt{TelemetrySample} and \texttt{LocationPoint} ($\approx 3.7$ Hz/car), \texttt{LapTiming}, \texttt{PitStop}, \texttt{WeatherReading}, and \texttt{RaceControlEvent} (tagged with \texttt{FlagType} and \texttt{PriorityLevel}).
-    \item \textbf{Historical Replay (\texttt{ReplaySession}):} Represents a user-controlled playback session on an archived \texttt{Session}, maintaining a \texttt{virtualClock}, \texttt{speedFactor} ($0.5\times$--$4\times$), and pause state.
+    \item \textbf{Consumer (abstract):} Generalized actor receiving data, specialized into \texttt{HumanUser} (username, email, password hash) and \texttt{ExternalSystem} (system name, organization, API key hash, rate-limit tier).
+    \item \textbf{Subscription \& FilterCriteria:} Associates a \texttt{Consumer} with a target \texttt{RacingSession} and explicit filter rules (\texttt{dataTypes}, \texttt{carNumbers}, \texttt{driverCodes}, \texttt{lapRange}, \texttt{minSeverity}), enforcing selective delivery.
+    \item \textbf{Competition Hierarchy:} \texttt{Competition} $\rightarrow$ \texttt{Season} $\rightarrow$ \texttt{RaceWeekend} $\rightarrow$ \texttt{RacingSession}, enabling multi-year organization and future non-F1 competitions.
+    \item \textbf{Car \& Driver:} Each participating \texttt{Car} in a \texttt{RacingSession} is uniquely assigned to a \texttt{Driver} for that session.
+    \item \textbf{DataItem Hierarchy:} Abstract base entity normalized from external providers, specialized into \texttt{TelemetrySample}, \texttt{LocationSample}, \texttt{LapTimingRecord}, \texttt{PitStop}, \texttt{WeatherSample}, and \texttt{RaceControlEvent}.
+    \item \textbf{DataSourceAdapter:} Boundary abstraction decoupling the core domain from \texttt{OpenF1Adapter} and future providers or trackside physical sensors.
 \end{itemize}
 
-Key Multiplicity \& Ownership Rules: Every \texttt{SessionDataRecord} is composed within exactly one \texttt{Session} (1 to 0..*). Car-specific records (\texttt{TelemetrySample}, \texttt{LocationPoint}, \texttt{LapTiming}, \texttt{PitStop}) reference a participating \texttt{Car} (1), whereas global records (\texttt{WeatherReading} and track-wide \texttt{RaceControlEvent}) have multiplicity 0..1 toward \texttt{Car}.
-
 \subsubsection{State Machine Diagrams}
-To capture the dynamic behavior of RacePulse, Figures~\ref{fig:sm_session} and~\ref{fig:sm_sub_replay} model the lifecycles of a Session, a live Subscription, and a ReplaySession.
+Figures~\ref{fig:sm_session}--\ref{fig:sm_ingestion} capture the dynamic lifecycles of a racing session, a consumer subscription, and the ingestion pipeline.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{figures/fig_sm_session.png}
-    \caption{State Machine Diagram showing the lifecycle of a Racing Session.}
+    \includegraphics[width=0.9\textwidth]{figures/sm_session_lifecycle.png}
+    \caption{Racing Session Lifecycle State Machine.}
     \label{fig:sm_session}
 \end{figure}
 
-Session States:
-\begin{enumerate}
-    \item \textbf{Scheduled:} Registered by an administrator (UC10) and visible in the catalog; no telemetry has been ingested yet. Can transition to Live at start time or Cancelled if aborted prior to start.
-    \item \textbf{Live (Active):} Ingestion adapter streams OpenF1 feeds ($\approx 3.7$ Hz/car), persists batches, and pushes filtered updates within $<2$~s (PR-1).
-    \item \textbf{Paused / RedFlag:} Entered immediately upon a Red Flag suspension. RacePulse emits a priority alert ($<1$~s, PR-2), keeps weather updates active, and holds live buffers open until the green flag resumes racing or the session is aborted.
-    \item \textbf{Finished:} Triggered by the chequered flag or session abort. Live polling stops, remaining broker buffers are flushed to durable storage, and any transient gaps are backfilled.
-    \item \textbf{Archived:} All records are guaranteed persisted and compressed for at least five years (PR-5), serving historical queries (UC7) and replays (UC8).
-\end{enumerate}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/sm_subscription_lifecycle.png}
+    \caption{Consumer Subscription Lifecycle State Machine.}
+    \label{fig:sm_subscription}
+\end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_sm_sub_replay.png}
-    \caption{State Machine Diagrams for (A) Consumer Live Subscription with Fault Isolation, and (B) Historical Session Replay.}
-    \label{fig:sm_sub_replay}
+    \includegraphics[width=0.9\textwidth]{figures/sm_ingestion_pipeline.png}
+    \caption{Ingestion and Burst Buffering Pipeline State Machine.}
+    \label{fig:sm_ingestion}
 \end{figure}
 
-Figure~\ref{fig:sm_sub_replay}(A) highlights how dynamic filter updates (UpdatingFilter) occur without dropping an active stream, and how stalled clients enter Buffering and transition to Isolated / Closed when their bounded ring buffer fills---preventing cascade failures across other consumers (FR12, PR-4). Figure~\ref{fig:sm_sub_replay}(B) models replay controls (PLAY, PAUSE, SEEK) and chunk re-fetching on buffer misses (UC8).
-
-\subsection{Product functions}
-The core capabilities of RacePulse are summarized below at a high level. They are elaborated as detailed use cases and functional requirements in Section~3.B, and their quantitative performance targets are fixed in Section~3.C.
+\subsection{Product Functions}
+RacePulse provides the following primary functional capabilities:
 \begin{itemize}
-    \item \textbf{PF-1 --- Data acquisition.} RacePulse continuously ingests car telemetry and location, lap and sector times, driver intervals, pit stops, weather readings, and race-control events from OpenF1---the sole external data source---for every session it is configured to track.
-    \item \textbf{PF-2 --- Persistent storage.} Every acquired sample is stored persistently in the historical archive so it remains queryable and replayable for at least five years (PR-5).
-    \item \textbf{PF-3 --- Subscription selection.} A consumer declares the subset of information they are interested in---for example, selected cars, drivers, or event categories---rather than receiving everything the platform handles.
-    \item \textbf{PF-4 --- Live distribution.} Subscribed information about an ongoing session is pushed to interested consumers with the timeliness required by PR-1 and PR-2.
-    \item \textbf{PF-5 --- Historical access and replay.} Consumers query the archive and replay a past session---car positions, lap and gap times, weather, telemetry, and events---receiving first results within the bound of PR-6.
-    \item \textbf{PF-6 --- Dual access.} The same underlying data is exposed through a graphical interface for racing enthusiasts and through a programmatic API for third-party applications (Sections 3.A.1 and 3.A.3); the two need not offer the exact same set of data.
+    \item \textbf{External Data Ingestion \& Normalization:} Continuously acquires telemetry, car positions, lap/sector timings, pit stops, weather, and race-control data from OpenF1 (and future sources) and converts them into a unified internal model.
+    \item \textbf{Persistent Multi-Year Archiving:} Stores all acquired records durably for at least five years, indexed by session, car, lap, and timestamp.
+    \item \textbf{Selective Subscription \& Live Push Distribution:} Allows consumers to declare fine-grained filters and delivers matching live updates over low-latency channels with priority routing for critical race-control events.
+    \item \textbf{Interactive GUI \& Historical Race Replay:} Provides dashboards for live monitoring and a synchronized replay engine (circuit map, car markers, gaps, weather, and race-control timeline).
+    \item \textbf{Programmatic Historical \& Analytics API:} Exposes REST endpoints for querying multi-race driver evolution, lap comparisons, weather conditions, and filtered telemetry slices.
+    \item \textbf{Consumer Management \& Fault Isolation:} Manages user/developer credentials and ensures stalled or crashing consumers are isolated without degrading service to peers.
+    \item \textbf{Extensible Source \& Competition Adapter Layer:} Supports onboarding new competitions, analytical modules, and physical trackside sensors.
 \end{itemize}
 
-\subsection{User characteristics}
-RacePulse serves a heterogeneous population of consumers alongside an internal administrative role and an external data provider.
-
-\subsubsection{Stakeholder Profiles}
+\subsection{User Characteristics}
 \begin{itemize}
-    \item \textbf{Casual Racing Fan (e.g., Elena):} Follows selected races or catches up via historical replays. Low-to-moderate technical proficiency; relies on intuitive visual timelines, play/pause/seek controls, and concise gap summaries.
-    \item \textbf{Avid Motorsport Enthusiast (e.g., Marco):} Watches live broadcasts alongside a second screen. Intermediate technical proficiency; customizes live subscription filters (e.g., disabling raw telemetry while enabling track positions, intervals, and priority safety flags).
-    \item \textbf{Real-Time Third-Party Application (e.g., ApexAnalytics):} Automated external software subscribing to high-frequency live telemetry ($\approx 3.7$ Hz/car) via authenticated streaming APIs. High technical proficiency; handles JSON framing, API keys, and reconnect logic.
-    \item \textbf{Historical Analytics System (e.g., StrategyLab):} External application executing multi-race REST queries across archived laps, driver positions, and weather readings. High technical proficiency; expects cursor-based pagination and consistent internal schemas.
-    \item \textbf{Platform Administrator:} Internal operator responsible for registering tracked sessions, monitoring ingestion health, managing API credentials, and overseeing retention and capacity scaling.
+    \item \textbf{Registered Human Users (Racing Enthusiasts):} Domain-savvy viewers using standard web browsers on desktop or mobile devices. They value intuitive visual clarity, customizable dashboards, responsive replay controls, and timely race-control alerts, without needing programming skills.
+    \item \textbf{Third-Party Application Developers (External Systems):} Technical integrators consuming RacePulse programmatically via HTTPS/WSS. They require deterministic JSON schemas, clear OpenAPI documentation, scoped API keys, predictable rate limits, and strict adherence to selective filter parameters.
+    \item \textbf{Platform Administrators:} Internal operators responsible for system health monitoring, rate-limit tier governance, and registering new \texttt{DataSourceAdapter} implementations or competitions.
 \end{itemize}
 
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{llll}
-\toprule
-\textbf{Stakeholder / User} & \textbf{Interface} & \textbf{Primary Goals} & \textbf{Tech Proficiency} \\
-\midrule
-Racing Enthusiast (Casual / Avid Fan) & Web / Mobile GUI & Follow live races, view positions/gaps, receive flag alerts, replay historical sessions (10,000 initial concurrent users). & Low to intermediate; expects intuitive visual controls and fast loading. \\
-Third-Party Developer / External System & REST \& Streaming API & Programmatically ingest filtered live telemetry, lap times, weather, and multi-race historical datasets (up to 100 initial systems). & High; familiar with API keys, JSON payloads, pagination, and streaming protocols. \\
-OpenF1 Data Provider (External Actor) & Ingestion API & Supplies live (paid) and historical (free) F1 session data. & External automated service. \\
-Platform Administrator & Ops / Config Interface & Configure tracked sessions, monitor ingestion health, manage API keys, oversee retention/scaling. & High; systems engineering background. \\
-\bottomrule
-\end{tabular}
-\caption{Stakeholders and User Characteristics.}
-\end{table}
+\subsection{Assumptions, Dependencies and Constraints}
 
-Usage Environment: Human users access the GUI from desktop browsers, tablets, or smartphones during live race broadcasts (often indoors alongside TV coverage, where dark-mode ergonomics and low latency are essential). External systems run continuously on remote servers consuming automated HTTPS/WSS streams.
-
-\subsection{Assumptions, dependencies and constraints}
-
-\subsubsection{Assumptions}
-Assumptions are factors believed to be true during the design process. If any assumption changes, the system specification may need to be revisited.
+The following domain assumptions (\textbf{D}) capture properties of the environment assumed to hold so that the system requirements satisfy the goals:
 \begin{itemize}
-    \item \textbf{A-1 --- OpenF1 data reliability:} It is assumed that the OpenF1 data source reliably provides all requested telemetry streams at its nominal frequency (approximately 3.7 samples per second per car for car telemetry and location data).
-    \item \textbf{A-2 --- OpenF1 data consistency:} It is assumed that OpenF1 data are complete and consistent enough to be stored in the historical archive without requiring secondary data sources or complex data-cleaning algorithms.
-    \item \textbf{A-3 --- User behavior:} It is assumed that the initial user base of up to 10,000 simultaneous human users will execute a balanced mix of light and heavy queries distributed across the available subscription filters.
-    \item \textbf{A-4 --- External software systems conformity:} It is assumed that external software systems consuming data programmatically will comply with defined API usage terms and protocol specifications.
-    \item \textbf{A-5 --- OpenF1 API schema stability:} It is assumed that the data schemas provided by OpenF1 will maintain structural continuity, avoiding abrupt unannounced breaking changes.
+    \item \textbf{[D1]} The external data provider (OpenF1) accurately reflects physical race events, telemetry, timing, weather, and race-control directives generated at the circuit.
+    \item \textbf{[D2]} OpenF1 timestamps are synchronized to UTC (or include explicit timezone offsets) so events across different endpoints can be correlated temporally.
+    \item \textbf{[D3]} Under normal operating conditions, OpenF1 emits high-frequency telemetry and location samples at approximately 3.7 samples per second per active car without long-term corruption.
+    \item \textbf{[D4]} Critical race-control events (such as red flags and safety-car deployments) are tagged unambiguously in the upstream provider payload.
+    \item \textbf{[D5]} Consumers possess reliable Internet connectivity and standards-compliant web browsers (for GUI) or HTTP/WebSocket clients (for API).
+    \item \textbf{[D6]} Registered human users and third-party developers provide valid registration details and safeguard their JWTs or API keys against unauthorized sharing.
+    \item \textbf{[D7]} External software systems respect documented API schemas, pagination limits, and TLS security requirements.
+    \item \textbf{[D8]} Within a single racing session, each participating car is uniquely mapped to at most one active driver at any point in time.
+    \item \textbf{[D9]} Circuit layout geometry metadata is available for every scheduled race weekend to support map-based live tracking and historical replay.
+    \item \textbf{[D10]} Cloud/server infrastructure allocated to RacePulse provides horizontally scalable compute and durable storage sufficient for 5-year retention and peak buffering.
 \end{itemize}
 
-\subsubsection{Dependencies}
-RacePulse relies on external systems outside the control of the development team:
-\begin{itemize}
-    \item \textbf{DEP-1 --- OpenF1 API Provider:} Core functionality---including live telemetry acquisition, car positions, lap times, weather conditions, and race-control events---depends on the availability, stability, and access terms of OpenF1 (free historical data and paid live data).
-    \item \textbf{DEP-2 --- Cloud Infrastructure and Hosting Services:} The platform depends on an external cloud hosting environment and reliable network infrastructure to guarantee horizontal scalability, message distribution, and five-year persistent storage.
-\end{itemize}
-
-\subsubsection{Constraints}
-Constraints are limitations imposed by the problem domain and the assignment specification. Quantitative targets are defined in Section~3.C (PR-1..PR-8).
-\begin{itemize}
-    \item \textbf{DOM-1 --- Sole external data source:} OpenF1 is the only provider of racing-session data; physical car sensors, timing loops, and weather stations are not interfaced directly (cross-ref A-1).
-    \item \textbf{DOM-2 --- Loose coupling to the data source:} The system must not hard-wire its internal model to OpenF1's schema, so new data sources, analyses, physical devices, and non-F1 racing series can be added without fundamental redesign, in line with the assignment's evolution goals.
-\end{itemize}

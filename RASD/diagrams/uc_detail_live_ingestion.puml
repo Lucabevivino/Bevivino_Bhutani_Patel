@@ -1,0 +1,53 @@
+@startuml
+left to right direction
+skinparam shadowing false
+
+actor "Consumer" as Consumer
+actor "Human User\n(Enthusiast)" as HumanUser
+actor "External System\n(3rd-Party App)" as ExternalSystem
+actor "OpenF1 Provider" as OpenF1 <<External System>>
+
+HumanUser --|> Consumer
+ExternalSystem --|> Consumer
+
+rectangle "RacePulse — Live Distribution & Ingestion Scope" {
+  package "Identity & Selective Subscriptions" {
+    usecase "Register & Authenticate via GUI\n[UC1]" as UC1
+    usecase "Register App & Issue API Key\n[UC2]" as UC2
+    usecase "Configure Selective Subscription\n[UC3]" as UC3
+    usecase "Modify / Pause / Revoke Subscription\n[UC3b]" as UC3b
+  }
+
+  package "Live Streaming & Fault Isolation" {
+    usecase "Monitor Live Race Dashboard\n[UC4]" as UC4
+    usecase "Stream Selective Telemetry via WSS\n[UC5]" as UC5
+    usecase "Fast-Track Critical Race-Control Alerts\n[UC10]" as UC10
+    usecase "Isolate Stalled Consumer Channel\n[UC11b]" as UC11b
+  }
+
+  package "Real-Time Ingestion & Resilience" {
+    usecase "Ingest & Normalize OpenF1 Feeds\n[UC9]" as UC9
+    usecase "Buffer Peaks Without Silent Loss\n[UC11a]" as UC11a
+    usecase "Detect Outage & Backfill Gap\n[UC11c]" as UC11c
+  }
+}
+
+HumanUser --> UC1
+ExternalSystem --> UC2
+Consumer --> UC3
+Consumer --> UC3b
+UC3b ..> UC3 : <<extend>>
+
+HumanUser --> UC4
+ExternalSystem --> UC5
+UC4 ..> UC3 : <<include>>
+UC5 ..> UC3 : <<include>>
+UC4 ..> UC10 : <<include>>
+UC5 ..> UC10 : <<include>>
+UC5 ..> UC11b : <<extend>>
+UC4 ..> UC11b : <<extend>>
+
+OpenF1 --> UC9
+UC9 ..> UC11a : <<extend>>
+UC9 ..> UC11c : <<extend>>
+@enduml

@@ -1,0 +1,32 @@
+@startuml
+skinparam shadowing false
+
+|Developer Portal|
+start
+:Sign in to RacePulse Developer Console;
+:Register ExternalSystem (name, org, scopes);
+:Copy generated API Key (stored hashed server-side);
+
+|REST Discovery & Setup|
+:GET /v1/competitions/{id}/sessions\n(discover target sessionKey);
+:POST /v1/subscriptions\n(specify dataTypes, carNumbers, minSeverity);
+if (Validation OK?) then (yes)
+  :Receive subscriptionId & WSS stream URL;
+else (no)
+  :Inspect 400 error details & fix filter payload;
+  stop
+endif
+
+|Runtime Consumption|
+fork
+  :Connect wss://api.racepulse/v1/stream\n(Header: X-API-Key + subscriptionId);
+  :Consume selective JSON frames (< 2s / < 1s alerts);
+  if (Upstream degraded or socket stalled?) then (yes)
+    :Handle status frame or reconnect with offset;
+  endif
+fork again
+  :Execute REST Historical Queries\n(/evolution, /laps, /weather, /telemetry);
+  :Follow X-Next-Cursor pagination for large telemetry slices;
+end fork
+stop
+@enduml

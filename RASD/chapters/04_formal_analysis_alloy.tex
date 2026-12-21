@@ -2,7 +2,7 @@
 \section{Formal Analysis using Alloy}
 
 \subsection{Verification Objectives}
-To ensure the logical soundness and internal consistency of the RacePulse requirements before implementation, we formalize the core domain model in Alloy~6 (source file: \texttt{RASD/alloy/racepulse\_model.als}). Alloy uses first-order relational logic and bounded SAT solving to verify that no valid system execution can violate critical safety invariants.
+To ensure the logical soundness and internal consistency of the RacePulse requirements before implementation, we formalize the core domain model in Alloy~6 \newline(source file: \texttt{RASD/alloy/racepulse\_model.als}). Alloy uses first-order relational logic and bounded SAT solving to verify that no valid system execution can violate critical safety invariants.
 
 The formal analysis targets five essential properties derived directly from the assignment:
 \begin{enumerate}
@@ -36,7 +36,9 @@ Table~\ref{tab:alloy_assertions} lists all five safety assertions and the valida
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{llll}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.3cm} c l >{\raggedright\arraybackslash}p{5.8cm} @{}}
 \toprule
 \textbf{Command / Assertion} & \textbf{Scope} & \textbf{Expected} & \textbf{Property Verified} \\
 \midrule
@@ -48,7 +50,7 @@ IsolatedConsumerReceivesNothing & 5 & 0 counterex. & Stalled/isolated consumers 
 showLiveAndFaultIsolation & 5 & Instance found & Confirms model is non-vacuous and satisfiable. \\
 \bottomrule
 \end{tabular}
-\caption{Formal Verification Assertions and Consistency Checks (racepulse\_model.als).}
+\caption{Formal Verification Assertions and Consistency Checks (\texttt{racepulse\_model.als}).}
 \label{tab:alloy_assertions}
 \end{table}
 

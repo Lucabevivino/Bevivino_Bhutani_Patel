@@ -39,6 +39,19 @@
 \usepackage{listings}
 \lstset{basicstyle=\ttfamily\small, frame=single, breaklines=true}
 
+% Alloy code listing style (used by the formal-analysis chapter)
+\lstdefinestyle{alloy}{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{teal}\itshape,
+    stringstyle=\color{orange},
+    morekeywords={abstract,sig,one,lone,set,seq,var,extends,fact,always,all,some,no,implies,after,eventually,and,or,not,in,pred,assert,check,run,for,steps,let,disj}
+}
+
 % ---------------------------------------------------------------------------
 % Captions & floats
 % ---------------------------------------------------------------------------

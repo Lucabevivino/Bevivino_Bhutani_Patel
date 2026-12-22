@@ -1,17 +1,19 @@
-% Chapter 6 — Generative AI Disclosure
 \section{Generative AI Disclosure}
 
-In compliance with the Software Engineering~2 (A.Y. 2026--2027) Code of Conduct for Generative AI tools, this section documents the tools utilized, the inpu    ts provided, the outputs obtained, and how all generated material was verified and integrated by the authors.
+In compliance with the Software Engineering~2 Code of Conduct for the use of Generative AI tools (Section~4 of the R\&DD assignment specification), the team discloses below how Generative AI was used as an assistive instrument under full human supervision and responsibility:
 
-\subsection{Tools Utilized}
-\begin{itemize}
-\item \textbf{Google Gemini:} Writing-style refinement, LaTeX formatting, table layout, diagram scripting, and requirements consistency checking.
-\item \textbf{PlantUML / Matplotlib:} Generation of the UML Use Case Diagram and high-fidelity dark-mode GUI mockups.
-\end{itemize}
-
-\subsection{Usage Description}
-\begin{itemize}
-\item \textbf{Inputs Provided:} Official assignment specification (Assignment RDD A.Y. 2026--2027), reference IEEE 830-1998 RASD layout, team-authored r    equirement drafts, and role assignments.
-\item \textbf{Outputs Obtained:} Structured LaTeX chapter files, tabular specifications for UC1--UC10, traceability matrices, PlantUML source code, and     UI mockup renders.
-\item \textbf{Verification \& Integration:} Every goal, scenario, functional requirement, use-case flow, and performance target (PR-1..PR-8) was manuall    y reviewed against the official assignment rules and cross-checked for consistency across sections prior to final inclusion.
-\end{itemize}
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{2.2cm}|p{2.9cm}|p{3.9cm}|p{4.6cm}|}
+\hline
+\textbf{Tool(s) Used} & \textbf{Inputs Provided} & \textbf{Outputs Obtained} & \textbf{Verification, Refinement \& Integration} \\
+\hline
+Antigravity (Gemini) & R\&DD and I\&T 2026--2027 PDFs, OpenF1 problem domain, and past-year reference RASD structure. & Initial LaTeX skeleton, PlantUML diagram sources, Alloy~6.2 temporal specification draft, UI mockup scripts, and traceability tables. & Authors reviewed every requirement, resolved ambiguities with explicit rationale, rendered PlantUML diagrams, executed and verified the Alloy~6.2 model in Alloy Analyzer, and edited final text before release. \\
+\hline
+Claude Code (deepseek-v4-pro) & The compiled RASD PDF, the R\&DD assignment specification, and the team's revision report (v1.0). & Revision analyses flagging wrong cross-references, repetitions, and inconsistencies; revision reports (v1.0, v1.1); and targeted textual and structural corrections. & Each flagged issue was manually confirmed by the authors before being applied; the Alloy model was re-checked in Alloy Analyzer; all final wording was reviewed and approved by the team. \\
+\hline
+\end{tabular}
+\caption{Generative AI Tools Disclosure (per SE2 Code of Conduct).}
+\label{tab:ai_disclosure}
+\end{table}

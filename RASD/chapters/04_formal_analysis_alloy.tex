@@ -1,76 +1,67 @@
-% Chapter 4 — Formal Analysis Using Alloy
-\section{Formal Analysis using Alloy}
+\section{Formal Analysis Using Alloy}
 
-\subsection{Verification Objectives}
-To ensure the logical soundness and internal consistency of the RacePulse requirements before implementation, we formalize the core domain model in Alloy~6 \newline(source file: \texttt{RASD/alloy/racepulse\_model.als}). Alloy uses first-order relational logic and bounded SAT solving to verify that no valid system execution can violate critical safety invariants.
-
-The formal analysis targets five essential properties derived directly from the assignment:
+To mathematically validate the consistency of RacePulse's core domain constraints and dynamic behaviors prior to architectural design, we constructed a temporal formal model in \textbf{Alloy~6.2} (file: \texttt{alloy/racepulse.als}). Rather than modeling low-level network packets, it focuses on five high-level invariants:
 \begin{enumerate}
-    \item \textbf{No Silent Data Loss (PR-3, PR-5):} Every acquired session event is either durably stored in the five-year \texttt{Archive} or temporarily held in the persistent spike \texttt{Buffer}; once a session reaches \texttt{Archived}, zero events remain un-flushed in the buffer.
-    \item \textbf{Selective Delivery Soundness (PF-3, FR5--FR6):} A consumer only ever receives events belonging to its subscribed \texttt{Session}, matching its selected \texttt{DataCategory} set, and respecting any optional \texttt{carFilter}.
-    \item \textbf{Priority Routing of Critical Events (PR-2, FR7):} High-severity \texttt{RaceControlEvent} instances (Red Flags, Safety Car, VSC) strictly traverse \texttt{PriorityChannel} and are never delayed behind telemetry in \texttt{StandardChannel}.
-    \item \textbf{Consumer Fault Isolation (PR-4, FR12):} An \texttt{Isolated} (slow or stalled) consumer receives zero live deliveries while \texttt{Connected} consumers continue receiving matching events.
-    \item \textbf{Multi-Competition Evolvability (DOM-2):} Multiple independent \texttt{Competition} entities (e.g., Formula~1 and future non-F1 racing series, per Assignment Sec.~6.4) coexist cleanly within the same schema.
+    \item \textbf{Domain \& Ownership Coherence:} Unique driver-to-car assignment per session, valid car-to-session references on telemetry/lap records, and consistent consumer--subscription ownership.
+    \item \textbf{Selective Delivery Soundness:} A consumer never gets unsubscribed data types, wrong sessions, or unrequested cars.
+    \item \textbf{No Silent Data Loss:} Every item ingested during a \texttt{LiveActive} session is marked persisted and stays persisted forever.
+    \item \textbf{Consumer Fault Isolation \& Priority Alerts:} When a consumer becomes unhealthy (\texttt{healthy = False}), it stops receiving new records without blocking healthy peers from getting critical race-control events.
+    \item \textbf{Session Lifecycle Monotonicity:} Sessions move forward (\texttt{Scheduled} $\rightarrow$ \texttt{LiveActive} $\rightarrow$ \texttt{Finished} $\rightarrow$ \texttt{Archived}) and never revert from \texttt{Archived} back to \texttt{LiveActive}.
 \end{enumerate}
 
-\subsection{Alloy Specification}
+\subsection{Alloy Model}
+Listing~\ref{lst:alloy} reports the complete Alloy~6.2 specification. It is loaded verbatim from the versioned file \texttt{alloy/racepulse.als} so that the printed model and the validated model can never drift apart.
 
-\subsubsection{The Model Code}
-The complete specification stored in \texttt{RASD/alloy/racepulse\_model.als} is listed below:
+\lstinputlisting[caption={Complete RacePulse Alloy 6.2 Model (\texttt{alloy/racepulse.als}).},label={lst:alloy},style=alloy]{alloy/racepulse.als}
 
-\lstinputlisting[caption={RacePulse Formal Specification (racepulse\_model.als).},label={lst:alloy},basicstyle=\ttfamily\scriptsize,breaklines=true,frame=single,numbers=left,numberstyle=\tiny\color{gray}]{alloy/racepulse_model.als}
-
-\subsubsection{Logic and Rationale}
-\begin{itemize}
-    \item \textbf{Multiplicity \texttt{lone Car} on Event:} Distinguishes car-bound events (\texttt{TelemetryEvent} and \texttt{TimingEvent}, with \texttt{some e.carRef}) from circuit-wide observations (\texttt{WeatherEvent}, with \texttt{no e.carRef}, and global \texttt{RaceControlEvent} records).
-    \item \textbf{Disjoint Channel Routing (\texttt{PriorityRouting}):} Proves that critical safety flags cannot suffer head-of-line blocking in \texttt{StandardChannel}.
-    \item \textbf{Retention Guarantee (\texttt{PersistenceAndBuffering}):} Permits events to temporarily sit in \texttt{Buffer} during live workload spikes (PR-3), while enforcing that every \texttt{Archived} session is 100\% flushed to \texttt{Archive} (PR-5).
-    \item \textbf{Empty \texttt{carFilter} Semantics:} In \texttt{matchesFilter}, an empty \texttt{carFilter} represents ``all cars,'' matching standard GUI/API usability where consumers can subscribe to an entire session without enumerating all 20 car numbers.
-\end{itemize}
-
-\subsection{Validation Results and Instance Analysis}
-
-\subsubsection{Assertion Checking}
-Table~\ref{tab:alloy_assertions} lists all five safety assertions and the validation predicate defined in \texttt{racepulse\_model.als} (checked at scope 5 using the Sat4j solver in Alloy Analyzer v6.2.0).
+\subsection{Validation Results}
+The model was executed in Alloy Analyzer 6.2. Table~\ref{tab:alloy_results} summarizes the outcomes: the five safety assertions find no counterexample within the stated bounds (the invariants hold), and the three scenario predicates are satisfiable, confirming that the specification is non-vacuous and permits the intended operational traces. Figures~\ref{fig:alloy_step1}--\ref{fig:alloy_assertion} show representative instance traces and the assertion-check output.
 
 \begin{table}[H]
 \centering
 \small
-\renewcommand{\arraystretch}{1.15}
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.3cm} c l >{\raggedright\arraybackslash}p{5.8cm} @{}}
-\toprule
-\textbf{Command / Assertion} & \textbf{Scope} & \textbf{Expected} & \textbf{Property Verified} \\
-\midrule
-NoSilentDataLoss & 5 & 0 counterex. & Every event is in Archive or Buffer (PR-3). \\
-ArchivedSessionsFullyFlushed & 5 & 0 counterex. & Archived sessions have 0 events left in Buffer (PR-5). \\
-NoUnrequestedDataDelivered & 5 & 0 counterex. & Delivered events always satisfy matchesFilter (FR6). \\
-CriticalEventsAlwaysPrioritized & 5 & 0 counterex. & Critical RC events never enter StandardChannel (PR-2). \\
-IsolatedConsumerReceivesNothing & 5 & 0 counterex. & Stalled/isolated consumers receive 0 deliveries (FR12). \\
-showLiveAndFaultIsolation & 5 & Instance found & Confirms model is non-vacuous and satisfiable. \\
-\bottomrule
+\begin{tabular}{|l|l|l|p{6.4cm}|}
+\hline
+\textbf{Command} & \textbf{Type} & \textbf{Result} & \textbf{Meaning} \\
+\hline
+\texttt{noSilentDataLoss} & check & no counterexample & ingested data is always persisted \\
+\texttt{selectiveDeliverySoundness} & check & no counterexample & only subscribed data is delivered \\
+\texttt{consumerFaultIsolation} & check & no counterexample & an unhealthy consumer never blocks peers \\
+\texttt{sessionLifecycleIntegrity} & check & no counterexample & sessions never regress states \\
+\texttt{multiCompetitionIsolation} & check & no counterexample & competitions do not leak data across \\
+\texttt{racePulseLiveAndFaultScenario} & run & instance found & live + fault-isolation trace is realizable \\
+\texttt{suspensionAndResumptionScenario} & run & instance found & red-flag suspension/resumption trace is realizable \\
+\texttt{evolutionMultiCompetitionScenario} & run & instance found & two-competition evolution trace is realizable \\
+\hline
 \end{tabular}
-\caption{Formal Verification Assertions and Consistency Checks (\texttt{racepulse\_model.als}).}
-\label{tab:alloy_assertions}
+\caption{Alloy 6.2 verification results (\texttt{alloy/racepulse.als}). Checks run at 8 steps over bounded signatures; \texttt{run} commands at the scopes listed in the model.}
+\label{tab:alloy_results}
 \end{table}
-
-\subsubsection{Instance Analysis (Scenario Validation)}
-Figure~\ref{fig:alloy_instance} visualizes a valid world satisfying \texttt{showLiveAndFaultIsolation} at scope 5, confirming that our domain facts are mutually consistent (non-vacuous) and simultaneously permit mixed operational states.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_alloy_instance.png}
-    \caption{Annotated Alloy Instance Graph (Scope 5) for \texttt{showLiveAndFaultIsolation}.}
-    \label{fig:alloy_instance}
+    \includegraphics[width=0.9\textwidth]{figures/alloy_step1.png}
+    \caption{Alloy Instance --- Steps 0 \& 1: Scheduled Session, Active Subscriptions.}
+    \label{fig:alloy_step1}
 \end{figure}
 
-Scenario Breakdown:
-\begin{enumerate}
-    \item \textbf{Multi-Competition Coexistence:} \texttt{Competition\$0} (Formula~1) owns live \texttt{Session\$0}, while \texttt{Competition\$1} (future non-F1 series) owns archived \texttt{Session\$1}, validating evolvability (DOM-2).
-    \item \textbf{Priority vs. Standard Routing:} \texttt{RaceControlEvent\$0} (priority Critical) is dispatched on \texttt{PriorityChannel\$0} directly to \texttt{HumanUser\$0}, whereas standard \texttt{TelemetryEvent\$0} (priority Normal) is routed over \texttt{StandardChannel\$0} to \texttt{ExternalSystem\$0}.
-    \item \textbf{Spike Buffering \& Zero Loss:} \texttt{RaceControlEvent\$0} is temporarily held in \texttt{Buffer\$0} during a simulated spike, whereas \texttt{TelemetryEvent\$0} and archived \texttt{TelemetryEvent\$1} are durably persisted in \texttt{Archive\$0}.
-    \item \textbf{Fault Isolation:} \texttt{ExternalSystem\$1} is marked Isolated and receives zero events without preventing \texttt{HumanUser\$0} or \texttt{ExternalSystem\$0} from receiving their filtered streams.
-\end{enumerate}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/alloy_step2.png}
+    \caption{Alloy Instance --- Step 2: Selective Delivery of \texttt{car1} Telemetry and Critical Event.}
+    \label{fig:alloy_step2}
+\end{figure}
 
-\subsubsection{Conclusion of Formal Analysis}
-The Alloy specification confirms that RacePulse's core invariants---selective subscription filtering, disjoint priority routing, durable spike buffering, consumer fault isolation, and competition-agnostic modeling---are logically coherent and free of contradictions.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/alloy_step3.png}
+    \caption{Alloy Instance --- Steps 3--5: Consumer Fault Isolation and Session Archival.}
+    \label{fig:alloy_step3}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/alloy_assertion.png}
+    \caption{Alloy 6.2 Assertion Check Output.}
+    \label{fig:alloy_assertion}
+\end{figure}

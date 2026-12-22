@@ -22,23 +22,23 @@ The RacePulse project is collaboratively developed by the following team members
 
 Luca Bevivino
 
-Project coordination and overall system development.
-Repository management and project integration.
+- Project coordination and overall system development.
+- Repository management and project integration.
 
 Liza 
 
-RASD: Domain Model and Class Diagram.
-RASD: State Machine Diagrams.
-RASD: Sequence Diagrams and Activity Diagrams.
-RASD: Alloy Formal Model, Validation and Results.
+- Domain Model and Class Diagram.
+- State Machine Diagrams.
+- Sequence Diagrams and Activity Diagrams.
+- Alloy Formal Model, Validation and Results.
 
 Jeel Patel
 
-RASD: Introduction.
-RASD: Product Perspective — Scenarios.
-RASD: Functional Requirements.
-RASD: Use Cases and Use-Case Diagram.
-Is this good to go to add in readme section. 
+- Introduction.
+- Product Perspective — Scenarios.
+- Functional Requirements.
+- Use Cases and Use-Case Diagram.
+
 
 ## Repository structure
 

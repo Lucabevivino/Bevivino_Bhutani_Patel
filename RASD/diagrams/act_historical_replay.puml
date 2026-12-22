@@ -11,7 +11,7 @@ start
 |RacePulse Platform|
 :Query historical index (< 3s first results);
 if (Session data available?) then (yes)
-  :Stream circuit geometry, initial standings,\nweather & race-control timeline;
+  :Stream car positions (trace track), initial\nstandings, weather & race-control timeline;
   |Human User|
   :Click Play / Set speed (1x, 2x, 5x)\nor Scrub timeline;
   |RacePulse Platform|

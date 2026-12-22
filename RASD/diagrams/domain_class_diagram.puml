@@ -59,12 +59,6 @@ class RaceWeekend {
   +trackLengthKm: Float
 }
 
-class CircuitLayout {
-  +layoutId: UUID
-  +geoJsonGeometry: String
-  +sectorBoundaries: List<Float>
-}
-
 class RacingSession {
   +sessionKey: Int
   +sessionType: SessionType
@@ -161,7 +155,6 @@ Subscription "0..*" --> "1" RacingSession : targets >
 
 Competition "1" *-- "1..*" Season : organizes >
 Season "1" *-- "1..*" RaceWeekend : includes >
-RaceWeekend "1" --> "1" CircuitLayout : uses >
 RaceWeekend "1" *-- "1..*" RacingSession : hosts >
 
 RacingSession "1" o-left- "1..*" Car : participants >

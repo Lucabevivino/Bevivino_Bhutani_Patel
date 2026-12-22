@@ -1,6 +1,6 @@
 \section{Introduction}
 
-This document presents the Requirement Analysis and Specification Document (RASD) for \textbf{RacePulse}, a distributed platform designed to collect, persist, and selectively distribute Formula~1 racing session data to a large and heterogeneous population of consumers. Throughout the following sections, the system's high-level goals, domain boundaries (world and shared phenomena), functional and non-functional requirements, use cases, user interface mockups, and formal verification using Alloy~6.2 are rigorously specified.
+This document presents the Requirement Analysis and Specification Document (RASD) for \textbf{RacePulse}, a distributed platform designed to collect, persist, and selectively distribute Formula~1 racing session data to a large and heterogeneous population of consumers. Throughout the following sections, the system's high-level goals, domain boundaries (world and shared phenomena), functional and non-functional requirements, use cases, user interface mockups, and formal verification using Alloy~6 (Alloy Analyzer~6.2.0) are rigorously specified.
 
 Because the initial problem statement is expressed in natural language, certain operational details---such as the division of features between the Graphical User Interface (GUI) and the Application Programming Interface (API), consumer authentication rules, and burst-buffering semantics---are intentionally left open. Every design clarification adopted in this specification is explicitly documented along with its rationale.
 
@@ -64,7 +64,7 @@ Following Jackson's World-and-Machine framework, we distinguish between \textit{
     \item \textbf{[SP10]} RacePulse pushes filtered real-time updates to subscribed consumers according to their active filter profiles.
     \item \textbf{[SP11]} RacePulse prioritizes and dispatches critical race-control events (e.g., red flags, safety-car announcements) within tighter latency bounds.
     \item \textbf{[SP12]} RacePulse buffers incoming data during temporary workload peaks rather than silently dropping records.
-    \item \textbf{[SP13]} RacePulse renders interactive circuit maps, telemetry charts, standings, and replay timelines in the GUI.
+    \item \textbf{[SP13]} RacePulse renders interactive track plots (traced from car-position samples), telemetry charts, standings, and replay timelines in the GUI.
     \item \textbf{[SP14]} RacePulse returns structured historical query responses over its REST API.
     \item \textbf{[SP15]} RacePulse isolates failing or slow consumers and notifies affected users/systems of upstream delays or errors.
     \item \textbf{[SP16]} RacePulse issues authentication tokens (JWT) and scoped API keys to verified consumers.
@@ -130,7 +130,7 @@ Following Jackson's World-and-Machine framework, we distinguish between \textit{
 \hline
 \textbf{Version} & \textbf{Date} & \textbf{Description} \\
 \hline
-V 2.0 & 22/12/2026 & New release addressing revisions on v1.0: reworked goals/phenomena/requirements taxonomy, Alloy~6.2 temporal model, corrected cross-references, and updated figures. \\
+V 2.0 & 22/12/2026 & New release addressing revisions on v1.0: reworked goals/phenomena/requirements taxonomy, Alloy~6 temporal model checked with Alloy Analyzer 6.2.0 (\url{https://alloytools.org/}), corrected cross-references, and updated figures. \\
 \hline
 V 1.0 & 07/12/2026 & Initial complete release of the RacePulse RASD for A.Y. 2026--2027. \\
 \hline
@@ -152,7 +152,7 @@ This document is organized as follows:
     \item \textbf{Section 1 (Introduction):} States the project purpose, goals, world/shared phenomena, terminology, and references.
     \item \textbf{Section 2 (Overall Description):} Presents representative scenarios, the domain class diagram, state machine diagrams, product functions, user characteristics, and domain assumptions.
     \item \textbf{Section 3 (Specific Requirements):} Details external interfaces (including UI mockups), functional requirements, requirement-to-goal mappings, use case diagrams, detailed use cases with behavioral diagrams, performance requirements, design constraints, and system attributes (including evolvability).
-    \item \textbf{Section 4 (Formal Analysis Using Alloy):} Presents and validates the Alloy~6.2 formal specification of RacePulse's core invariants and dynamic scenarios.
+    \item \textbf{Section 4 (Formal Analysis Using Alloy):} Presents and validates the Alloy~6 formal specification of RacePulse's core invariants and dynamic scenarios using the Alloy Analyzer 6.2.0.
     \item \textbf{Section 5 (Effort Spent):} Reports the hours contributed by each group member.
     \item \textbf{Section 6 (References):} Lists sources, engineering tools, and the mandatory Generative AI disclosure.
 \end{itemize}

@@ -24,7 +24,7 @@ RacePulse provides a responsive web-based Graphical User Interface (GUI) for hum
 \begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{figures/ui_historical_replay.png}
-    \caption{Interactive Historical Session Replay with Synchronized Circuit Map, Gaps, Weather, and Event Markers.}
+    \caption{Interactive Historical Session Replay with Synchronized Track View, Gaps, Weather, and Event Markers.}
     \label{fig:ui_replay}
 \end{figure}
 
@@ -50,7 +50,6 @@ RacePulse is a cloud-hosted software platform accessed over standard IP networks
     \item \textbf{OpenF1 Provider Interface (External Upstream):} RacePulse consumes session metadata, car telemetry (\texttt{/car\_data}), coordinates (\texttt{/location}), laps (\texttt{/laps}), intervals (\texttt{/intervals}), pit stops (\texttt{/pit}), weather (\texttt{/weather}), and race-control events (\texttt{/race\_control}) from OpenF1 (\url{https://openf1.org/}).
     \item \textbf{RacePulse Public REST API (Downstream):} Exposes versioned JSON endpoints (\texttt{/v1/...}) for consumer authentication, subscription management, session/driver discovery, and historical queries (laps, weather, multi-race driver evolution, and paginated telemetry slices).
     \item \textbf{RacePulse Live Streaming API (Downstream):} Exposes WebSocket (\texttt{wss://}) and Server-Sent Events (SSE) endpoints delivering real-time filtered JSON frames according to each consumer's active \texttt{Subscription}.
-    \item \textbf{Circuit Geometry Service:} Internal/external GeoJSON store providing track layouts for live car positioning and historical replay rendering.
 \end{itemize}
 
 \subsubsection{Communication Interfaces}
@@ -88,7 +87,7 @@ All external communications---both GUI and API---occur over encrypted \textbf{HT
 \paragraph{Historical Session Replay (GUI)}
 \begin{itemize}
     \item \textbf{[R14]} The GUI shall allow human users to browse and select archived racing sessions by competition, season, race weekend, and session type.
-    \item \textbf{[R15]} The GUI shall provide an interactive replay view synchronizing car positions on the circuit map, lap times, driver gaps/intervals, weather conditions, and major race-control events along a unified timeline.
+    \item \textbf{[R15]} The GUI shall provide an interactive replay view synchronizing car positions (rendered on a track plot traced from location samples), lap times, driver gaps/intervals, weather conditions, and major race-control events along a unified timeline.
     \item \textbf{[R16]} The GUI replay controller shall support play, pause, timeline scrubbing, seeking directly to race-control event markers, and selectable playback speeds (e.g., $1\times$, $2\times$, $5\times$).
     \item \textbf{[R17]} During replay, human users shall be able to toggle visible data layers and highlight specific cars/drivers without reloading the full session dataset.
 \end{itemize}
@@ -140,7 +139,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=\textwidth]{figures/use_case_diagram.png}
+    \includegraphics[width=0.7\textwidth]{figures/use_case_diagram.png}
     \caption{RacePulse Use Case Diagram (PlantUML source: \texttt{diagrams/use\_case\_diagram.puml}).}
     \label{fig:use_case_diagram}
 \end{figure}
@@ -198,7 +197,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \hline
 \textbf{Event Flow} &
 1. Consumer selects target \texttt{RacingSession} via GUI Subscription Panel or \texttt{POST /v1/subscriptions}.\newline
-2. Consumer picks desired \texttt{DataType} values (Telemetry, Location, Laps, PitStops, Weather, RaceControl) and optional car numbers, driver codes, or lap range.\newline
+2. Consumer picks the desired \texttt{DataType} values and optional car numbers, driver codes, or lap range.\newline
 3. System validates all identifiers against session metadata, persists the \texttt{Subscription}, and returns a \texttt{subscriptionId} plus stream endpoint. \\
 \hline
 \textbf{Exit Condition} & Active selective filter profile is registered for the consumer. \\
@@ -227,7 +226,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 1. User opens the Live Race Dashboard.\newline
 2. GUI establishes a WSS/SSE stream bound to the user's \texttt{subscriptionId}.\newline
 3. System pushes matching car telemetry, positions, laps, weather, and priority race-control alerts.\newline
-4. GUI updates standings, track map markers, telemetry plots, and alert banners continuously. \\
+4. GUI updates standings, track-position markers, telemetry plots, and alert banners continuously. \\
 \hline
 \textbf{Exit Condition} & Session ends or user closes/pauses the dashboard. \\
 \hline
@@ -274,7 +273,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \hline
 \textbf{Event Flow} &
 1. User selects Competition, Season, Race Weekend, and Archived Session.\newline
-2. System loads circuit geometry, initial grid, weather timeline, and race-control markers within 3~seconds.\newline
+2. System loads the initial grid, weather timeline, race-control markers, and the car-position data that traces the circuit outline within 3~seconds.\newline
 3. User clicks Play, adjusts playback speed ($1\times/2\times/5\times$), scrubs the timeline, or clicks an event marker.\newline
 4. System streams synchronized position, gap, lap, weather, and event snapshots matching the playback cursor. \\
 \hline
@@ -481,7 +480,7 @@ Achieving these targets involves explicit engineering trade-offs that must be ev
 
 \subsubsection{Standards Compliance}
 \begin{itemize}
-    \item \textbf{Transport \& API Standards:} All endpoints shall enforce HTTPS (TLS~1.3+) and WSS, conform to OpenAPI~3.1 specifications, and use UTF-8 JSON / GeoJSON formats.
+    \item \textbf{Transport \& API Standards:} All endpoints shall enforce HTTPS (TLS~1.3+) and WSS, conform to OpenAPI~3.1 specifications, and use UTF-8 JSON formats.
     \item \textbf{Data Privacy (GDPR):} Personal account data (emails, passwords, user preferences) shall be encrypted at rest and in transit, and users shall be able to delete their accounts.
     \item \textbf{Provider Compliance:} Usage of OpenF1 data shall comply with OpenF1 attribution and rate-limit terms.
 \end{itemize}

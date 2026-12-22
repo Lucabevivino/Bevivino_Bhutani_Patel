@@ -1,6 +1,6 @@
 \section{Formal Analysis Using Alloy}
 
-To mathematically validate the consistency of RacePulse's core domain constraints and dynamic behaviors prior to architectural design, we constructed a temporal formal model in \textbf{Alloy~6.2} (file: \texttt{alloy/racepulse.als}). Rather than modeling low-level network packets, it focuses on five high-level invariants:
+To mathematically validate the consistency of RacePulse's core domain constraints and dynamic behaviors prior to architectural design, we constructed a temporal formal model in \textbf{Alloy~6} (file: \texttt{alloy/racepulse.als}) and checked it with the official \textbf{Alloy Analyzer 6.2.0} (\url{https://alloytools.org/}). Rather than modeling low-level network packets, it focuses on five high-level invariants:
 \begin{enumerate}
     \item \textbf{Domain \& Ownership Coherence:} Unique driver-to-car assignment per session, valid car-to-session references on telemetry/lap records, and consistent consumer--subscription ownership.
     \item \textbf{Selective Delivery Soundness:} A consumer never gets unsubscribed data types, wrong sessions, or unrequested cars.
@@ -10,12 +10,12 @@ To mathematically validate the consistency of RacePulse's core domain constraint
 \end{enumerate}
 
 \subsection{Alloy Model}
-Listing~\ref{lst:alloy} reports the complete Alloy~6.2 specification. It is loaded verbatim from the versioned file \texttt{alloy/racepulse.als} so that the printed model and the validated model can never drift apart.
+Listing~\ref{lst:alloy} reports the complete Alloy~6 specification. It is loaded verbatim from the versioned file \texttt{alloy/racepulse.als} so that the printed model and the validated model can never drift apart.
 
-\lstinputlisting[caption={Complete RacePulse Alloy 6.2 Model (\texttt{alloy/racepulse.als}).},label={lst:alloy},style=alloy]{alloy/racepulse.als}
+\lstinputlisting[caption={Complete RacePulse Alloy 6 Model (\texttt{alloy/racepulse.als}).},label={lst:alloy},style=alloy]{alloy/racepulse.als}
 
 \subsection{Validation Results}
-The model was executed in Alloy Analyzer 6.2. Table~\ref{tab:alloy_results} summarizes the outcomes: the five safety assertions find no counterexample within the stated bounds (the invariants hold), and the three scenario predicates are satisfiable, confirming that the specification is non-vacuous and permits the intended operational traces. Figures~\ref{fig:alloy_step1}--\ref{fig:alloy_assertion} show representative instance traces and the assertion-check output.
+The model was executed in the official \textbf{Alloy Analyzer 6.2.0} (\url{https://alloytools.org/}) with the default SAT4J solver. Table~\ref{tab:alloy_results} summarizes the outcomes: the five safety assertions find no counterexample within the stated bounds (the invariants hold), and the three scenario predicates are satisfiable, confirming that the specification is non-vacuous and permits the intended operational traces. Figures~\ref{fig:alloy_trace_step01}--\ref{fig:alloy_trace_step35} illustrate the representative instance trace of the \texttt{racePulseLiveAndFaultScenario} predicate, redrawn as clean diagrams (PlantUML sources in \texttt{diagrams/alloy\_trace\_*.puml}) for readability; Figure~\ref{fig:alloy_assertion} reports the tool's actual verification-run output.
 
 \begin{table}[H]
 \centering
@@ -34,34 +34,34 @@ The model was executed in Alloy Analyzer 6.2. Table~\ref{tab:alloy_results} summ
 \texttt{evolutionMultiCompetitionScenario} & run & instance found & two-competition evolution trace is realizable \\
 \hline
 \end{tabular}
-\caption{Alloy 6.2 verification results (\texttt{alloy/racepulse.als}). Checks run at 8 steps over bounded signatures; \texttt{run} commands at the scopes listed in the model.}
+\caption{Alloy Analyzer 6.2.0 verification results (\texttt{alloy/racepulse.als}). Checks run at 8 steps over bounded signatures; \texttt{run} commands at the scopes listed in the model. \texttt{UNSAT} on a check means no counterexample was found; \texttt{SAT} on a run means the intended trace is realizable.}
 \label{tab:alloy_results}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{figures/alloy_step1.png}
-    \caption{Alloy Instance --- Steps 0 \& 1: Scheduled Session, Active Subscriptions.}
-    \label{fig:alloy_step1}
+    \includegraphics[width=0.6\textwidth]{figures/alloy_trace_step01.png}
+    \caption{Illustrated Alloy instance trace --- Steps 0 \& 1: the scheduled session becomes live-active and two selective subscriptions are created.}
+    \label{fig:alloy_trace_step01}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{figures/alloy_step2.png}
-    \caption{Alloy Instance --- Step 2: Selective Delivery of \texttt{car1} Telemetry and Critical Event.}
-    \label{fig:alloy_step2}
+    \includegraphics[width=\textwidth]{figures/alloy_trace_step2.png}
+    \caption{Illustrated Alloy instance trace --- Step 2: \texttt{car1} telemetry and a critical race-control event are delivered selectively, while \texttt{car2} telemetry is correctly filtered out.}
+    \label{fig:alloy_trace_step2}
 \end{figure}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{figures/alloy_step3.png}
-    \caption{Alloy Instance --- Steps 3--5: Consumer Fault Isolation and Session Archival.}
-    \label{fig:alloy_step3}
+    \includegraphics[width=\textwidth]{figures/alloy_trace_step35.png}
+    \caption{Illustrated Alloy instance trace --- Steps 3--5: consumer fault isolation (the unhealthy consumer receives nothing new), session finish, and archival with every item persisted.}
+    \label{fig:alloy_trace_step35}
 \end{figure}
 
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.9\textwidth]{figures/alloy_assertion.png}
-    \caption{Alloy 6.2 Assertion Check Output.}
+    \caption{Alloy Analyzer 6.2.0 verification-run output (\url{https://alloytools.org/}, SAT4J solver): the five \texttt{check} commands report \texttt{UNSAT} (no counterexample) and the three \texttt{run} commands report \texttt{SAT} (instance found).}
     \label{fig:alloy_assertion}
 \end{figure}

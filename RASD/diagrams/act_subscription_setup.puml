@@ -5,7 +5,7 @@ skinparam shadowing false
 start
 :Navigate to Subscription Builder (GUI or API);
 :Select target RacingSession;
-:Choose DataTypes (Telemetry, Location,\nLaps, PitStops, Weather, RaceControl);
+:Choose DataTypes;
 :Optionally select specific Cars / Drivers / Laps;
 :Submit subscription request;
 

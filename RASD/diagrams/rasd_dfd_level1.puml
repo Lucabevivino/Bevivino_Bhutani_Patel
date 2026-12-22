@@ -19,7 +19,6 @@ database "D1: Competition &\nSession Metadata" as D1 #FEF3C7
 database "D2: Consumer &\nSubscription Store" as D2 #FEF3C7
 database "D3: Durable\nPeak Buffer" as D3 #FEF3C7
 database "D4: 5-Year Race\nData Archive" as D4 #FEF3C7
-database "D5: Circuit\nGeometry Store" as D5 #FEF3C7
 
 ExtOpenF1 --> P1 : Raw feeds (3.7Hz telemetry,\nweather, laps, race control)
 ExtAdmin --> P1 : Adapter & competition\nregistrations
@@ -44,7 +43,6 @@ P5 --> ExtApp : Filtered JSON frames\n(isolated channels)
 ExtUser --> P6 : Replay commands &\nhistorical queries
 ExtApp --> P6 : REST queries (evolution,\nlaps, weather, telemetry slice)
 D4 --> P6 : Indexed historical slices\n(<3s first result)
-D5 --> P6 : Circuit GeoJSON layouts
 D1 --> P6 : Competition & session index
 P6 --> ExtUser : Synchronized replay timeline\n& interactive charts
 P6 --> ExtApp : Paginated JSON results

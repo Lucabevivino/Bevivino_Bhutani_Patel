@@ -8,7 +8,6 @@ skinparam ranksep 65
 
 package "External Data Sources & Metadata" {
   cloud "OpenF1 Provider\n(External Data Source)" as OpenF1
-  cloud "Circuit Geometry &\nGeoJSON Metadata" as Geo
   cloud "Future Sources (Evolution)\nOther Series & Trackside IoT" as Future
 }
 
@@ -28,8 +27,7 @@ package "Consumers & Operators" {
   actor "Platform Administrator" as Admin
 }
 
-OpenF1 --> Core : HTTPS / Stream\n(Telemetry 3.7Hz, Location, Laps,\nPitStops, Weather, RaceControl)
-Geo --> Core : GeoJSON\n(Circuit Layouts & Sectors)
+OpenF1 --> Core : HTTPS / Stream\n(3.7Hz car telemetry, weather,\n& race-control data)
 Future ..> Core : Pluggable DataSourceAdapter\n(Future Evolution)
 
 GUI <-- User : HTTPS / WSS\n(Subscriptions, Live View, Replay)

@@ -53,7 +53,7 @@ Jeel Patel
 - `IT/` — prototype implementation (backend + frontend)
 - `ITD/` — Implementation & Test Deliverable (LaTeX)
 - `ATD/` — Acceptance Test Deliverable (LaTeX)
-- `DeliveryFolder/` — final versioned PDFs (`RASDv1.pdf`, `DDv1.pdf`, `ITDv1.pdf`, `ATDv1.pdf`)
+- `DeliveryFolder/` — final versioned PDFs 
 
 ## Reference professor
 

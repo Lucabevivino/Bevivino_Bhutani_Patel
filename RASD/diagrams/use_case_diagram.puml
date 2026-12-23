@@ -45,7 +45,7 @@ HumanUser --> UC4
 HumanUser --> UC6
 ExternalSystem --> UC5
 Consumer --> UC7
-ExternalSystem --> UC8
+Consumer --> UC8
 
 OpenF1 --> UC9
 UC9 ..> UC10 : <<include>>

@@ -65,7 +65,7 @@ Key domain abstractions include:
 \end{itemize}
 
 \subsubsection{State Machine Diagrams}
-Figures~\ref{fig:sm_session}--\ref{fig:sm_ingestion} capture the dynamic lifecycles of a racing session, a consumer subscription, and the ingestion pipeline.
+Figures~\ref{fig:sm_session}--\ref{fig:sm_channel} capture the dynamic lifecycles of a racing session, a consumer subscription, the ingestion pipeline, and a consumer streaming channel.
 
 \begin{figure}[H]
     \centering
@@ -86,6 +86,13 @@ Figures~\ref{fig:sm_session}--\ref{fig:sm_ingestion} capture the dynamic lifecyc
     \includegraphics[width=0.9\textwidth]{figures/sm_ingestion_pipeline.png}
     \caption{Ingestion and Burst Buffering Pipeline State Machine.}
     \label{fig:sm_ingestion}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/sm_consumer_channel.png}
+    \caption{Consumer Streaming Channel Lifecycle State Machine.}
+    \label{fig:sm_channel}
 \end{figure}
 
 \subsection{Product Functions}

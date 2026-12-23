@@ -6,7 +6,7 @@ To mathematically validate the consistency of RacePulse's core domain constraint
     \item \textbf{Selective Delivery Soundness:} A consumer never gets unsubscribed data types, wrong sessions, or unrequested cars.
     \item \textbf{No Silent Data Loss:} Every item ingested during a \texttt{LiveActive} session is marked persisted and stays persisted forever.
     \item \textbf{Consumer Fault Isolation \& Priority Alerts:} When a consumer becomes unhealthy (\texttt{healthy = False}), it stops receiving new records without blocking healthy peers from getting critical race-control events.
-    \item \textbf{Session Lifecycle Monotonicity:} Sessions move forward (\texttt{Scheduled} $\rightarrow$ \texttt{LiveActive} $\rightarrow$ \texttt{Finished} $\rightarrow$ \texttt{Archived}) and never revert from \texttt{Archived} back to \texttt{LiveActive}.
+    \item \textbf{Session Lifecycle Monotonicity:} Sessions move forward (\texttt{Scheduled} $\rightarrow$ \texttt{LiveActive} $\rightarrow$ \texttt{Finished} $\rightarrow$ \texttt{Archived}, with an optional \texttt{Suspended} red-flag state between \texttt{LiveActive} and \texttt{Finished}) and never revert from \texttt{Archived} back to \texttt{LiveActive}.
 \end{enumerate}
 
 \subsection{Alloy Model}
@@ -14,13 +14,14 @@ Listing~\ref{lst:alloy} reports the complete Alloy~6 specification. It is loaded
 
 \lstinputlisting[caption={Complete RacePulse Alloy 6 Model (\texttt{alloy/racepulse.als}).},label={lst:alloy},style=alloy]{alloy/racepulse.als}
 
+\clearpage
 \subsection{Validation Results}
 The model was executed in the official \textbf{Alloy Analyzer 6.2.0} (\url{https://alloytools.org/}) with the default SAT4J solver. Table~\ref{tab:alloy_results} summarizes the outcomes: the five safety assertions find no counterexample within the stated bounds (the invariants hold), and the three scenario predicates are satisfiable, confirming that the specification is non-vacuous and permits the intended operational traces. Figures~\ref{fig:alloy_trace_step01}--\ref{fig:alloy_trace_step35} illustrate the representative instance trace of the \texttt{racePulseLiveAndFaultScenario} predicate, redrawn as clean diagrams (PlantUML sources in \texttt{diagrams/alloy\_trace\_*.puml}) for readability; Figure~\ref{fig:alloy_assertion} reports the tool's actual verification-run output.
 
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{|l|l|l|p{6.4cm}|}
+\begin{tabularx}{\textwidth}{|l|l|l|X|}
 \hline
 \textbf{Command} & \textbf{Type} & \textbf{Result} & \textbf{Meaning} \\
 \hline
@@ -33,14 +34,14 @@ The model was executed in the official \textbf{Alloy Analyzer 6.2.0} (\url{https
 \texttt{suspensionAndResumptionScenario} & run & instance found & red-flag suspension/resumption trace is realizable \\
 \texttt{evolutionMultiCompetitionScenario} & run & instance found & two-competition evolution trace is realizable \\
 \hline
-\end{tabular}
+\end{tabularx}{\textwidth}
 \caption{Alloy Analyzer 6.2.0 verification results (\texttt{alloy/racepulse.als}). Checks run at 8 steps over bounded signatures; \texttt{run} commands at the scopes listed in the model. \texttt{UNSAT} on a check means no counterexample was found; \texttt{SAT} on a run means the intended trace is realizable.}
 \label{tab:alloy_results}
 \end{table}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.6\textwidth]{figures/alloy_trace_step01.png}
+    \includegraphics[width=\textwidth]{figures/alloy_trace_step01.png}
     \caption{Illustrated Alloy instance trace --- Steps 0 \& 1: the scheduled session becomes live-active and two selective subscriptions are created.}
     \label{fig:alloy_trace_step01}
 \end{figure}
@@ -61,7 +62,8 @@ The model was executed in the official \textbf{Alloy Analyzer 6.2.0} (\url{https
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.9\textwidth]{figures/alloy_assertion.png}
+    \includegraphics[width=\textwidth]{figures/alloy_assertion.png}
     \caption{Alloy Analyzer 6.2.0 verification-run output (\url{https://alloytools.org/}, SAT4J solver): the five \texttt{check} commands report \texttt{UNSAT} (no counterexample) and the three \texttt{run} commands report \texttt{SAT} (instance found).}
     \label{fig:alloy_assertion}
 \end{figure}
+

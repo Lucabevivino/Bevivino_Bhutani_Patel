@@ -134,6 +134,7 @@ Table~\ref{tab:req_mapping} demonstrates how requirements ($R$) and domain assum
 \label{tab:req_mapping}
 \end{table}
 
+\clearpage
 \subsubsection{Use Case Diagram}
 Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering all actors and use cases \texttt{[UC1]}--\texttt{[UC12]}.
 
@@ -144,6 +145,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
     \label{fig:use_case_diagram}
 \end{figure}
 
+\clearpage
 \subsubsection{Use Cases}
 
 \paragraph{[UC1] User Registration \& Authentication}
@@ -235,6 +237,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \end{tabular}
 \end{center}
 
+\clearpage
 \paragraph{[UC5] Programmatic Live Telemetry \& Event Streaming via API}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -263,6 +266,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
     \label{fig:act_live}
 \end{figure}
 
+\clearpage
 \paragraph{[UC6] Historical Session Replay via GUI}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -291,6 +295,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
     \label{fig:act_replay}
 \end{figure}
 
+\clearpage
 \paragraph{[UC7] Query Historical Laps, Weather \& Driver Evolution}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -331,6 +336,13 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \end{tabular}
 \end{center}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/seq_historical_query.png}
+    \caption{Sequence Diagram for [UC7] and [UC8]: Historical Querying and Paginated Telemetry Extraction.}
+    \label{fig:seq_hist}
+\end{figure}
+
 \paragraph{[UC9] Real-Time Ingestion \& Normalization from OpenF1}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -351,6 +363,14 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \end{tabular}
 \end{center}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figures/act_ingestion_backfill.png}
+    \caption{Activity Diagram for [UC9]: Ingestion, Burst Buffering, and Backfill Recovery.}
+    \label{fig:act_backfill}
+\end{figure}
+
+\clearpage
 \paragraph{[UC10] Priority Distribution of Race-Control Events}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -398,6 +418,13 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
     \label{fig:seq_priority}
 \end{figure}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/seq_upstream_recovery.png}
+    \caption{Sequence Diagram for [UC11]: Upstream Outage Detection and Backfill Recovery.}
+    \label{fig:seq_recovery}
+\end{figure}
+
 \paragraph{[UC12] Onboard New Racing Competition / Data Source (Evolution)}
 \begin{center}
 \begin{tabular}{|p{3.2cm}|p{11.5cm}|}
@@ -418,6 +445,7 @@ Figure~\ref{fig:use_case_diagram} presents the system Use Case Diagram covering 
 \end{tabular}
 \end{center}
 
+\clearpage
 \subsubsection{Mapping on Use Cases}
 Table~\ref{tab:uc_mapping} maps each use case to the functional requirements and domain assumptions it realizes.
 
@@ -489,7 +517,7 @@ Achieving these targets involves explicit engineering trade-offs that must be ev
 Client browsers and third-party consumers operate under finite memory and network bandwidth; streaming raw 3.7~Hz telemetry for all 20 cars simultaneously to 10,000 browsers would saturate client rendering and egress bandwidth, directly motivating mandatory server-side selective filtering ([R8], [R10]).
 
 \subsubsection{Any Other Constraint}
-As noted in Section~2.1.1, OpenF1's live feed requires a paid tier while historical data is freely accessible. In the I\&T implementation phase, historical OpenF1 sessions will be used to validate ingestion, persistence, querying, and replay without incurring live-feed fees.
+As noted in Section~2.A.1, OpenF1's live feed requires a paid tier while historical data is freely accessible. In the I\&T implementation phase, historical OpenF1 sessions will be used to validate ingestion, persistence, querying, and replay without incurring live-feed fees.
 
 \subsection{Software System Attributes}
 
@@ -510,4 +538,5 @@ The web GUI shall run cleanly on major modern browsers across desktop and mobile
 
 \subsubsection{Evolvability}
 In alignment with R\&DD Section~6.4, RacePulse avoids tight coupling to any single client application or hardcoded F1-only data assumptions. Using the \texttt{DataSourceAdapter} abstraction, generalized \texttt{Competition} schemas, and stateless horizontally scalable distribution nodes enables $10\times$ consumer scaling, new analytical pipelines, additional circuit sensors, and non-F1 competitions without core rewrites.
+
 

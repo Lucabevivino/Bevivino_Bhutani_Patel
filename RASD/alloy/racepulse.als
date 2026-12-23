@@ -1,5 +1,5 @@
 // ============================================================================
-// RacePulse - Formal Analysis Model (Alloy 6.2)
+// RacePulse - Formal Analysis Model (Alloy 6, checked with Alloy Analyzer 6.2.0)
 //
 // Modeling discipline
 // -------------------
@@ -263,7 +263,7 @@ fact criticalEventPriorityDelivery {
         ) implies d in c.receivedData'
 }
 
-// ---------- [ ASSERTIONS — safety properties to verify ] ----------
+// ---------- [ ASSERTIONS - safety properties to verify ] ----------
 
 // No silent data loss: every item ever ingested is durably persisted forever.
 // (Derived from persistenceStep + persistedDataNeverLost + init by induction.)

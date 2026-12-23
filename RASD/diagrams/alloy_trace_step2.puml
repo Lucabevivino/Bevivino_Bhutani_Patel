@@ -1,0 +1,54 @@
+@startuml alloy_trace_step2
+' Alloy scenario racePulseLiveAndFaultScenario, step 2:
+' selective delivery — car1 telemetry and a critical race-control event are
+' delivered, while car2 telemetry is correctly filtered out.
+skinparam shadowing false
+skinparam objectBackgroundColor #EFF6FF
+skinparam objectBorderColor #2563EB
+skinparam nodesep 50
+skinparam ranksep 60
+top to bottom direction
+
+title Step 2 — Selective delivery
+
+object "s : RacingSession" as s {
+  status = LiveActive
+}
+
+object "t1 : TelemetrySample" as t1 {
+  relatedCar = car1
+}
+object "t2 : TelemetrySample" as t2 {
+  relatedCar = car2
+}
+object "rc : RaceControlEvent" as rc {
+  severity = Critical
+}
+
+object "sub1 : Subscription" as sub1 {
+  subscribedTypes = {Telemetry, RaceControl}
+  targetCars = {car1}
+}
+object "sub2 : Subscription" as sub2 {
+  subscribedTypes = {RaceControl}
+}
+
+object "c1 : HumanUser" as c1 {
+  receivedData = {t1, rc}
+}
+object "c2 : ExternalSystem" as c2 {
+  receivedData = {rc}
+}
+
+s --> t1 : ingested
+s --> t2 : ingested
+s --> rc : ingested
+
+t1 --> sub1 : matches
+rc --> sub1 : matches
+rc --> sub2 : matches
+t2 ..> sub1 : rejected
+
+sub1 --> c1 : delivered
+sub2 --> c2 : delivered
+@enduml

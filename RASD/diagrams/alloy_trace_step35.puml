@@ -1,0 +1,40 @@
+@startuml alloy_trace_step35
+' Alloy scenario racePulseLiveAndFaultScenario, steps 3-5:
+' a consumer fails, a critical event still reaches the healthy peer, then the
+' session finishes and is archived with every ingested item persisted.
+skinparam shadowing false
+skinparam objectBackgroundColor #EFF6FF
+skinparam objectBorderColor #2563EB
+skinparam nodesep 55
+skinparam ranksep 60
+top to bottom direction
+
+title Steps 3–5 — Fault isolation, finish and archival
+
+object "s : RacingSession" as s {
+  status = LiveActive -> Finished -> Archived
+}
+
+object "rc2 : RaceControlEvent" as rc2 {
+  severity = Critical
+}
+
+object "c1 : HumanUser" as c1 {
+  healthy = True -> False
+  receivedData = {t1, rc}
+}
+object "c2 : ExternalSystem" as c2 {
+  healthy = True
+  receivedData = {rc, rc2}
+}
+
+s --> rc2 : ingested
+rc2 --> c2 : delivered
+rc2 ..> c1 : not delivered
+
+note right of s
+  no silent data loss:
+  every d in s.ingestedData
+  has persisted = True
+end note
+@enduml

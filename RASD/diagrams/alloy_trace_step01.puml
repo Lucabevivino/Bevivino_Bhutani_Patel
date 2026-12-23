@@ -1,0 +1,49 @@
+@startuml alloy_trace_step01
+' Alloy scenario racePulseLiveAndFaultScenario, steps 0-1:
+' the scheduled session goes live and two selective subscriptions are created.
+skinparam shadowing false
+skinparam objectBackgroundColor #EFF6FF
+skinparam objectBorderColor #2563EB
+skinparam nodesep 45
+skinparam ranksep 55
+top to bottom direction
+
+title Steps 0–1 — Session goes live, subscriptions created
+
+object "s : RacingSession" as s {
+  status = Scheduled -> LiveActive
+  ingestedData = {}
+}
+
+object "car1 : Car" as car1
+object "car2 : Car" as car2
+object "drv1 : Driver" as drv1
+object "drv2 : Driver" as drv2
+
+object "c1 : HumanUser" as c1 {
+  healthy = True
+  receivedData = {}
+}
+object "c2 : ExternalSystem" as c2 {
+  healthy = True
+  receivedData = {}
+}
+
+object "sub1 : Subscription" as sub1 {
+  subscribedTypes = {Telemetry, RaceControl}
+  targetCars = {car1}
+}
+object "sub2 : Subscription" as sub2 {
+  subscribedTypes = {RaceControl}
+}
+
+s --> car1 : participants
+s --> car2 : participants
+car1 --> drv1 : assignedDriver
+car2 --> drv2 : assignedDriver
+
+c1 --> sub1 : subscriptions
+c2 --> sub2 : subscriptions
+sub1 --> s : targetSession
+sub2 --> s : targetSession
+@enduml

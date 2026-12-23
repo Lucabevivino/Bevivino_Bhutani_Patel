@@ -24,6 +24,7 @@ Luca Bevivino
 
 - Project coordination and overall system development.
 - Repository management and project integration.
+- Alloy Formal Model, Validation and Results.
 
 Liza 
 
